@@ -1,0 +1,36 @@
+# build output and generated project
+build/
+dist/
+DerivedData/
+Pengu.xcodeproj/
+.build/
+*.xcuserstate
+.DS_Store
+
+# renders, lab outputs and film assets (large, regenerable)
+tools/**/out/
+tools/**/legacy2d/
+video/
+windows/spike/**/bin/
+windows/spike/**/obj/
+
+# private notes and secrets: never commit
+docs/HANDOFF.md
+.env
+*.key
+*.pem
+.pengu-release/
+
+# compiled lab/tool binaries (rebuild with each tool's build.sh)
+tools/bench/penguin-bench
+tools/brainlab/brainlab
+tools/brainlab/brainlab-sit
+tools/cardlab/cardlab
+tools/cardlab/stills/stills
+tools/falllab/falllab
+tools/filmfalls/filmfalls
+tools/filmlab/filmlab
+tools/interactlab/interactlab
+tools/outfitlab/lab3d/lab3d
+tools/panellab/cursor
+tools/panellab/panellab

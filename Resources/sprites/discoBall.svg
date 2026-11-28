@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 128 160" width="128" height="160">
+<defs>
+<radialGradient id="b" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#C9CFDA"/><stop offset="1" stop-color="#7C8396"/></radialGradient>
+<clipPath id="c"><circle cx="64" cy="98" r="50"/></clipPath>
+</defs>
+<path d="M64 0 L64 46" stroke="#3A2E48" stroke-width="5" stroke-linecap="round"/>
+<rect x="54" y="40" width="20" height="10" rx="3" fill="#9AA1B2" stroke="#3A2E48" stroke-width="4"/>
+<circle cx="64" cy="98" r="50" fill="url(#b)"/>
+<g clip-path="url(#c)" stroke="#5E6579" stroke-width="2" fill="none" opacity="0.85">
+<ellipse cx="64" cy="98" rx="50" ry="14"/><ellipse cx="64" cy="98" rx="50" ry="32"/><ellipse cx="64" cy="98" rx="50" ry="46"/>
+<path d="M14 98 H114"/><path d="M64 48 V148"/><path d="M64 48 C30 70 30 126 64 148"/><path d="M64 48 C98 70 98 126 64 148"/>
+<path d="M64 48 C44 62 44 134 64 148"/><path d="M64 48 C84 62 84 134 64 148"/>
+</g>
+<g fill="#FFFFFF">
+<rect x="40" y="66" width="10" height="9" rx="1.5" fill-opacity="0.95"/><rect x="82" y="84" width="9" height="8" rx="1.5" fill-opacity="0.7"/><rect x="52" y="112" width="9" height="8" rx="1.5" fill-opacity="0.6"/><rect x="78" y="122" width="8" height="7" rx="1.5" fill-opacity="0.5"/><rect x="30" y="96" width="8" height="8" rx="1.5" fill-opacity="0.7"/>
+</g>
+<rect x="64" y="78" width="9" height="8" rx="1.5" fill="#BFE9FF" fill-opacity="0.9"/><rect x="48" y="132" width="8" height="7" rx="1.5" fill="#FFD7EE" fill-opacity="0.9"/>
+<ellipse cx="46" cy="72" rx="9" ry="14" fill="#FFFFFF" fill-opacity="0.85" transform="rotate(35 46 72)"/>
+<circle cx="64" cy="98" r="50" fill="none" stroke="#3A2E48" stroke-width="5"/>
+</svg>

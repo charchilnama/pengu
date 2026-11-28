@@ -1,0 +1,45 @@
+import SwiftUI
+
+struct PetPage: View {
+    @ObservedObject private var settings = PenguSettings.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+            let pet = PetController.shared
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    PageHeader(title: "Pet", subtitle: "How Pengu behaves on your desktop.")
+                    PanelGroup {
+                        Toggle("Show Pengu on the desktop", isOn: Binding(get: { pet.isVisible }, set: { pet.setVisible($0) }))
+                        Toggle("Roam around (walk along the bottom of the screen)", isOn: Binding(get: { pet.roamingEnabled }, set: { pet.roamingEnabled = $0 }))
+                        HStack {
+                            Text("Fall asleep")
+                            Picker("", selection: $settings.sleepAfterMinutes) {
+                                ForEach(PenguSettings.sleepChoices, id: \.minutes) { Text($0.label).tag($0.minutes) }
+                            }
+                            .labelsHidden().frame(width: 190)
+                            Spacer()
+                        }
+                        Text("Takes effect the next time Pengu wakes up. Pengu only dozes off when you are not near it.")
+                            .font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                    }
+                    PetSizeSection()
+                    OutfitSection()   // Wardrobe (outfits)
+                    PetBehaviourSection()
+                    PanelGroup {
+                        Label("Quick actions", systemImage: "bolt").font(.system(size: 13, weight: .semibold))
+                        HStack {
+                            Button(pet.isSleeping ? "Wake up" : "Put to sleep") { pet.isSleeping ? pet.wakeUp() : pet.sleepNow() }
+                            Button("Stretch") { pet.playReaction(named: "stretch") }
+                            Button("Celebrate") { pet.playReaction(named: "celebrate") }
+                            Spacer()
+                        }
+                        Text("Click Pengu to open the agent card, drag it to move it around, click it a few times fast to make it dizzy.")
+                            .font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                    }
+                }
+                .padding(22)
+            }
+        }
+    }
+}

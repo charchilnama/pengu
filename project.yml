@@ -1,0 +1,69 @@
+name: Pengu
+options:
+  bundleIdPrefix: com.charchil
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    OTHER_SWIFT_FLAGS: "-strict-concurrency=complete"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: NO
+targets:
+  Pengu:
+    type: application
+    platform: macOS
+    dependencies:
+      - target: PenguHook
+        embed: true
+        copy:
+          destination: executables
+    sources:
+      - path: Sources/Pengu
+        type: group
+      - path: Resources/penguin
+        buildPhase: resources
+        type: folder
+      - path: Resources/Shaders
+        buildPhase: resources
+        type: folder
+      - path: Resources/sprites
+        buildPhase: resources
+        type: folder
+      - path: Resources/Assets.xcassets
+        buildPhase: resources
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleName: Pengu
+        CFBundleDisplayName: Pengu
+        CFBundleIdentifier: com.charchil.pengu
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        PenguUpdatePublicKey: "nVYiJZln5Snv5xBVtTUpZM7F+fz/c0167IiMtZhRS3c="
+        PenguUpdateManifestURL: "https://github.com/charchilnama/pengu/releases/latest/download/latest.json"
+        LSUIElement: true
+        NSHighResolutionCapable: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSMicrophoneUsageDescription: Pengu listens to your voice only while dictation is on, to turn what you say into text for the chat box.
+        NSAudioCaptureUsageDescription: "Pengu listens to your Mac's sound output only to dance in time; audio is analysed live, never recorded or sent anywhere."
+        NSSpeechRecognitionUsageDescription: Pengu uses Apple speech recognition to turn your dictation into text for the chat box.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.charchil.pengu
+        PRODUCT_NAME: Pengu
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  PenguHook:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Sources/PenguHook
+    settings:
+      base:
+        PRODUCT_NAME: pengu-hook
+        PRODUCT_BUNDLE_IDENTIFIER: com.charchil.pengu.hook
+        SKIP_INSTALL: YES
