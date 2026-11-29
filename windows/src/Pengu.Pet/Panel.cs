@@ -12,7 +12,7 @@ namespace Pengu.Pet;
 /// Every control posts to the pet thread through <see cref="PetBridge"/>; the controls follow the pet's published
 /// snapshot twice a second (so tray / menu changes show up here too).
 /// </summary>
-public static class PanelHost
+public static partial class PanelHost   // PHASE 7: partial (Show(bridge, page) in Panel.Update.cs)
 {
     static Thread? thread;
     static DispatcherQueue? dispatcher;
@@ -187,7 +187,7 @@ internal sealed partial class PanelWindow
         {
             case "general": BuildGeneral(page); break;
             case "agents": BuildAgents(page); break;
-            case "about": BuildAbout(page); break;
+            case "about": BuildAbout(page); BuildUpdates(page); break;   // PHASE 7: Updates group (Panel.Update.cs)
             case "reactions": ShowReactions(); Refresh(); return;   // PHASE 5: own layout (Panel.Reactions.cs)
             case "home": BuildHome(page); break;     // PHASE 6
             case "recap": BuildRecap(page); break;   // PHASE 6
@@ -648,10 +648,10 @@ internal sealed partial class PanelWindow
         Header(page, "About");
         var sp = new StackPanel { Spacing = 8 };
         sp.Children.Add(new TextBlock { Text = "Pengu for Windows", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        string ver = typeof(PanelHost).Assembly.GetName().Version?.ToString(3) ?? "dev";
-        sp.Children.Add(new TextBlock { Text = $"Version {ver} (development build). A native port of the Mac app: the penguin, its walking, " +
-            "throwing and naps are here; agent cards, chat and sounds come in the next phases.", TextWrapping = TextWrapping.Wrap });
-        sp.Children.Add(new TextBlock { Text = "MIT licence. Uses the Windows App SDK (Microsoft licence) and Vortice.Windows (MIT).", TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush") });
+        sp.Children.Add(new TextBlock { Text = $"{AppInfo.VersionLine}{(AppInfo.IsShipBuild ? "" : ", development build")}. A native port of the Mac app: " +
+            "the penguin and its reactions, agent cards for Claude Code, chat, outfits, sounds and music.", TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = "MIT licence. Uses the Windows App SDK (Microsoft licence), Vortice.Windows (MIT), Velopack (MIT) " +
+            "and Bouncy Castle (MIT).", TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush") });
         var link = new HyperlinkButton { Content = "github.com/charchilnama/pengu", NavigateUri = new Uri("https://github.com/charchilnama/pengu"), Padding = new Thickness(0) };
         sp.Children.Add(link);
         page.Children.Add(new Border

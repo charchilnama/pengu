@@ -17,7 +17,7 @@ public sealed class Tray : IDisposable
     nint icon;
     bool added;
 
-    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Chat = 4 /* PHASE 4 */, Recap = 60 /* PHASE 6 */, Quit = 999 }
+    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Chat = 4 /* PHASE 4 */, Recap = 60 /* PHASE 6 */, CheckUpdates = 70 /* PHASE 7 */, Quit = 999 }
 
     public Tray(nint hwnd, nint icon)
     {
@@ -52,10 +52,12 @@ public sealed class Tray : IDisposable
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.ToggleVisible, (pet.IsVisible ? "Hide Pengu" : "Show Pengu") + Phase6.MenuKey(Pengu.Core.Shortcuts.ShortcutAction.ToggleVisible));   // PHASE 6: shortcut text
         AppendMenuW(menu, MF_STRING | (pet.IsVisible ? 0 : MF_GRAYED), (nuint)Cmd.ToggleSleep, pet.IsSleeping ? "Wake Pengu" : "Put Pengu to Sleep");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
-        // Mac order: Chat with Pengu..., Today's Recap, then a separator before Quit (each hidden when its feature is off).
+        // Mac order: Chat with Pengu..., Today's Recap (each hidden when its feature is off), Check for Updates..., then a
+        // separator before Quit.
         if (ChatCard.Enabled) AppendMenuW(menu, MF_STRING, (nuint)Cmd.Chat, "Chat with Pengu..." + Phase6.MenuKey(Pengu.Core.Shortcuts.ShortcutAction.OpenChat));   // PHASE 4 (+ PHASE 6 shortcut text)
         if (settings.Recap.Enabled) AppendMenuW(menu, MF_STRING, (nuint)Cmd.Recap, "Today's Recap");   // PHASE 6
-        if (ChatCard.Enabled || settings.Recap.Enabled) AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        AppendMenuW(menu, MF_STRING, (nuint)Cmd.CheckUpdates, "Check for Updates...");   // PHASE 7
+        AppendMenuW(menu, MF_SEPARATOR, 0, null);
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.Quit, "Quit Pengu");
 
         SetForegroundWindow(owner);   // required so the menu closes when clicking elsewhere

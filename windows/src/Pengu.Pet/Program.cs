@@ -91,10 +91,10 @@ internal static class Program
         return d == null ? local : Path.Combine(d.FullName, "windows", "src", "Pengu.Hook", "bin", "aot", "pengu-hook.exe");
     }
 
-    static void OpenPanel()
+    static void OpenPanel(string? page = null)
     {
         Publish();
-        try { PanelHost.Show(bridge!); }
+        try { if (page == null) PanelHost.Show(bridge!); else PanelHost.Show(bridge!, page); }
         catch (Exception e) { Console.Error.WriteLine($"\nsettings panel failed to open: {e}"); }
     }
     static WndProc? proc;
@@ -186,9 +186,11 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        InstallHooks.Builder(args).Run();   // PHASE 7: must be first; for an install / update / uninstall hook it runs it and exits
+        AppLog.Start();           // PHASE 7: no console (installed Pengu) -> %LOCALAPPDATA%\Pengu\logs\pengu.log
         bool warp = args.Contains("--warp");
         layered = !args.Contains("--nolayer");
-        quiet = args.Contains("--quiet");
+        quiet = args.Contains("--quiet") || AppLog.ToFile;   // the 1 s stats line is for a console only
         moveWindow = args.Contains("--movewindow");
         nint mutex = CreateMutexW(0, true, "Local\\Pengu.Pet.SingleInstance");
         if (Marshal.GetLastWin32Error() == ERROR_ALREADY_EXISTS) { Console.WriteLine("Pengu is already running."); return 0; }
@@ -250,8 +252,14 @@ internal static class Program
         Phase6.ChatToggle = ChatCard.Toggle;            // merge: phase 6 shortcut Ctrl+Alt+Shift+C -> phase 4 chat card
         Phase6.ChatShown = () => ChatCard.IsShown;      // merge: the recap card waits while chat is open
         Phase6.ChatEnabled = () => ChatCard.Enabled;    // merge: the chat shortcut is ignored while chat is off
-        Phase6.Start(hwnd, pet, agents, OpenPanel);   // PHASE 6: hotkeys, music watcher, recap recorder
-        if (settings.OpenPanelAtLaunch || args.Contains("--panel")) OpenPanel();
+        Phase6.Start(hwnd, pet, agents, () => OpenPanel());   // PHASE 6: hotkeys, music watcher, recap recorder
+        // PHASE 7: refresh the hook helper copy if this version ships a different one (Mac: the same at launch), then the
+        // update checker (20 s after launch, then daily; install only on a button press).
+        try { InstallHooks.RefreshHelperCopy(); } catch (Exception e) { Console.Error.WriteLine($"\nhook helper refresh: {e.Message}"); }
+        Updater.Init(settings.Update, p => bridge.Post(() => { settings.Update = p; settings.Save(); }), () => bridge.Post(() => DestroyWindow(hwnd)));
+        Updater.Start();
+        if (InstallHooks.FirstRun) OpenPanel("agents");   // PHASE 7: first run after install opens the setup (Agents) page
+        else if (settings.OpenPanelAtLaunch || args.Contains("--panel")) OpenPanel();
         if (!quiet)
             Console.WriteLine($"Pengu: {desc}, dpi {dpi}, window {pxW}x{pxH} px, MSAA x{surface.Samples}, settings {Settings.FilePath}. " +
                               "Tray icon: menu (Quit there). Drag / throw the body; click = poke.");
@@ -389,6 +397,7 @@ internal static class Program
             case Tray.Cmd.ToggleSleep: if (pet!.IsSleeping) pet.WakeUp(); else pet.SleepNow(); break;
             case Tray.Cmd.Chat: ChatCard.Toggle(); break;   // PHASE 4
             case Tray.Cmd.Recap: Phase6.ShowRecapFromMenu(); break;   // PHASE 6
+            case Tray.Cmd.CheckUpdates: OpenPanel("about"); Updater.CheckNow(); break;   // PHASE 7 (Mac: About page + check)
             case Tray.Cmd.Quit: DestroyWindow(hwnd); return;
         }
         Publish();

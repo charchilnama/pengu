@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ed25519 keys, signatures and the signed update manifest for Pengu for Windows (port of tools/releasesign).
+       Uses Pengu.Core's UpdateLogic, so the app and the signer agree on one message format. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Pengu.ReleaseSign</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Pengu.Core\Pengu.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -18,11 +18,39 @@
     <EnableMsixTooling>false</EnableMsixTooling>
     <!-- Program.Main runs the pet loop; WinUI is started on demand on a second thread. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <ApplicationIcon>Assets\Pengu.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- PHASE 7: version + update identity. windows/tools/release.ps1 passes -p:Version=... -p:PenguBuild=...
+       The public key is the Windows release key (D5: separate from the Mac key); its private half lives in
+       %USERPROFILE%\.pengu-release\windows-ed25519.key, never in the repo. -->
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == '' or '$(Version)' == '1.0.0'">0.1.0</Version>
+    <PenguBuild Condition="'$(PenguBuild)' == ''">0</PenguBuild>
+    <PenguUpdatePublicKey>zUSqcHlD7xr6pvL9gpyNK2ZKxG+Ji4ltdkRBRwUwt8k=</PenguUpdatePublicKey>
+    <PenguUpdateRepo>charchilnama/pengu</PenguUpdateRepo>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Pinned exact versions (user-approved 2026-11-29). -->
+    <AssemblyMetadata Include="PenguBuild" Value="$(PenguBuild)" />
+    <AssemblyMetadata Include="PenguUpdatePublicKey" Value="$(PenguUpdatePublicKey)" />
+    <AssemblyMetadata Include="PenguUpdateRepo" Value="$(PenguUpdateRepo)" />
+  </ItemGroup>
+  <!-- PHASE 7: ship build (release.ps1 passes -p:PenguShip=true): no console window, .NET and the Windows App
+       Runtime bundled (nothing to install first), assets next to the exe (Program.AssetsFolder finds them there). -->
+  <PropertyGroup Condition="'$(PenguShip)' == 'true'">
+    <OutputType>WinExe</OutputType>
+    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <DefineConstants>$(DefineConstants);PENGU_SHIP</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PenguShip)' == 'true'">
+    <None Include="..\..\..\Resources\penguin\**\*" Link="Resources\penguin\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+    <None Include="..\..\..\Resources\sprites\**\*" Link="Resources\sprites\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Pinned exact versions (user-approved 2026-11-29; Velopack 1.2.161 approved for phase 7). -->
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="[2.6.5]" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.26100.9457]" />
+    <PackageReference Include="Velopack" Version="[1.2.161]" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Pengu.Render\Pengu.Render.csproj" />
