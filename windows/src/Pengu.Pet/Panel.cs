@@ -18,38 +18,59 @@ public static class PanelHost
     static DispatcherQueue? dispatcher;
     static PanelWindow? window;
     static PetBridge? bridge;
-    static readonly ManualResetEventSlim ready = new();
+    static readonly object gate = new();
+    static readonly List<Action> pending = [];   // actions queued before WinUI was up
 
     /// <summary>Opens (or brings forward) the panel. Safe from any thread.</summary>
     public static void Show(PetBridge b)
     {
         bridge = b;
-        if (thread == null)
+        Run(() =>
         {
-            thread = new Thread(Run) { IsBackground = true, Name = "Pengu panel (WinUI)" };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            return;   // the window opens once WinUI is up
-        }
-        dispatcher?.TryEnqueue(() => window?.ShowAndActivate());
+            try { (window ??= new PanelWindow(bridge!)).ShowAndActivate(); }
+            catch (Exception e) { LogError("opening the panel", e); }
+        });
     }
 
-    static void Run()
+    /// <summary>Runs an action on the WinUI thread (the panel and the agent card), starting WinUI on first use.
+    /// Safe from any thread.</summary>
+    public static void Run(Action action)
+    {
+        lock (gate)
+        {
+            if (dispatcher == null)
+            {
+                pending.Add(action);
+                if (thread == null)
+                {
+                    thread = new Thread(Start) { IsBackground = true, Name = "Pengu WinUI" };
+                    thread.SetApartmentState(ApartmentState.STA);
+                    thread.Start();
+                }
+                return;
+            }
+        }
+        dispatcher.TryEnqueue(() =>
+        {
+            try { action(); } catch (Exception e) { LogError("WinUI action", e); }
+        });
+    }
+
+    static void Start()
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(callbackParams =>
         {
-            dispatcher = DispatcherQueue.GetForCurrentThread();
-            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(dispatcher));
+            var dq = DispatcherQueue.GetForCurrentThread();
+            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(dq));
             var app = new PanelApp(() =>
             {
-                try
+                List<Action> todo;
+                lock (gate) { dispatcher = dq; todo = [.. pending]; pending.Clear(); }
+                foreach (var a in todo)
                 {
-                    window = new PanelWindow(bridge!);
-                    window.ShowAndActivate();
-                    ready.Set();
+                    try { a(); } catch (Exception e) { LogError("WinUI action", e); }
                 }
-                catch (Exception e) { LogError("opening the panel", e); }
             });
             app.UnhandledException += (_, e) => { LogError("WinUI unhandled", e.Exception, e.Message); e.Handled = true; };
         });

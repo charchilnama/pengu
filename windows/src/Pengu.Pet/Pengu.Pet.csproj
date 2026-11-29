@@ -26,5 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Pengu.Render\Pengu.Render.csproj" />
+    <ProjectReference Include="..\Pengu.Platform\Pengu.Platform.csproj" />
   </ItemGroup>
 </Project>

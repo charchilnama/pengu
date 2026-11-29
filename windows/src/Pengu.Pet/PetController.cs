@@ -181,6 +181,49 @@ public sealed class PetController
     public void SetFullscreen(bool f) { if (f == fullscreen) return; fullscreen = f; if (!f) Resumed(); else ApplyRunState(); }
     void Resumed() { lastInteraction = clock(); ApplyRunState(); }
 
+    // MARK: Agents -> pet mood (Mac: attention / refreshSteadyMood)
+
+    AgentMood steadyMood = AgentMood.Quiet;
+    double lastOneShot = double.NegativeInfinity;
+
+    /// <summary>One-shot reactions from the store's attention signal: needs you / finished / error.</summary>
+    public void AgentAttention(SessionPhase phase)
+    {
+        switch (phase)
+        {
+            case SessionPhase.WaitingPermission:
+            case SessionPhase.WaitingAnswer:
+                WakeForAgents();
+                steadyMood = AgentMood.NeedsYou;
+                brain.Handle(new PetEvent.Agent(AgentMood.NeedsYou));
+                break;
+            case SessionPhase.Finished:
+                WakeForAgents();
+                lastOneShot = clock();
+                brain.Handle(new PetEvent.Agent(AgentMood.Finished));
+                break;
+            case SessionPhase.Error:
+                WakeForAgents();
+                lastOneShot = clock();
+                brain.Handle(new PetEvent.Agent(AgentMood.Error));
+                break;
+        }
+    }
+
+    void WakeForAgents() { if (IsSleeping) Wake(); else Touch(); }
+
+    /// <summary>The steady mood (needs you / working / quiet) after the session store changed (debounced by the host).</summary>
+    public void RefreshSteadyMood(AgentMood mood)
+    {
+        if (mood == steadyMood) return;
+        var previous = steadyMood;
+        steadyMood = mood;
+        // Leaving "needs you" or "working" for quiet right after a celebration / error must not cut it short.
+        if (mood == AgentMood.Quiet && clock() - lastOneShot < 3) return;
+        if (mood == AgentMood.NeedsYou && previous != AgentMood.NeedsYou) return;   // the attention signal already reacted
+        brain.Handle(new PetEvent.Agent(mood));
+    }
+
     // MARK: Placement and screens
 
     double FloorY(Screen s) => PetLogic.FloorY(s.Visible.MinY, Feet.Y);
@@ -302,8 +345,10 @@ public sealed class PetController
 
         var m = new PetMotion { Direction = motion.Direction };
         m.CursorOffset = new VectorD((mouse.X - (x + head.X)) / Sc, (mouse.Y - (y + head.Y)) / Sc);
-        bool still = brain.WantsToStayStill;   // PHASE 3: || agent card / chat card open
-        brain.IdleReactionsBlocked = false;     // PHASE 3: = card open
+        // Stand still while the agent card is open (a card that walks away can't be clicked). PHASE 4: || chat card.
+        bool cardOpen = AgentCard.IsShown;
+        bool still = brain.WantsToStayStill || cardOpen;
+        brain.IdleReactionsBlocked = cardOpen;
         double floor = FloorY(scr);
 
         switch (mode)
@@ -537,7 +582,9 @@ public sealed class PetController
         Touch();
         if (wasAsleep) Wake();
         brain.Handle(new PetEvent.Poke());
-        // PHASE 3: AgentCardController.toggle(); RecapCardController.petInteracted()
+        // Like Coucou / the Mac: a click on the pet opens / closes the agent card (the poke reaction still plays).
+        PanelHost.Run(AgentCard.Toggle);
+        // PHASE 5+: RecapCardController.petInteracted()
     }
 
     void BeginDrag(PointD m)

@@ -19,6 +19,7 @@ internal static class Program
     static bool layered = true, ignoring, quiet, moveWindow;
     static Host? host;
     static PetBridge? bridge;
+    static AgentHost? agents;
     static bool appliedTopmost = true;
 
     /// <summary>The controller (pet thread only; the panel reaches it through <see cref="PetBridge.Post"/>).</summary>
@@ -227,6 +228,8 @@ internal static class Program
         appliedTopmost = settings.Prefs.AlwaysOnTop;
         bridge = new PetBridge(hwnd, new PetSnapshot(pet.IsVisible, pet.IsSleeping, pet.RoamingEnabled, PetPrefs.Current,
                                                      settings.SleepMinutes, settings.HideOverFullscreen, settings.OpenPanelAtLaunch));
+        agents = new AgentHost(bridge, pet, brain, () => clock.Elapsed.TotalSeconds);
+        agents.Start();
         if (settings.OpenPanelAtLaunch || args.Contains("--panel")) OpenPanel();
         if (!quiet)
             Console.WriteLine($"Pengu: {desc}, dpi {dpi}, window {pxW}x{pxH} px, MSAA x{surface.Samples}, settings {Settings.FilePath}. " +
@@ -288,6 +291,7 @@ internal static class Program
             SetWaitableTimer(timer, ref due, 0, 0, 0, false);
             MsgWaitForMultipleObjectsEx(1, handles, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             if (fastPoll) pet.UpdateClickThrough();
+            agents.Tick();
             while (PeekMessageW(out var msg, 0, 0, 0, PM_REMOVE))
             {
                 if (msg.message == WM_QUIT) { running = false; break; }
@@ -297,6 +301,7 @@ internal static class Program
         }
         CloseHandle(timer);
         tray.Dispose();
+        agents.Dispose();
         WTSUnRegisterSessionNotification(hwnd);
         surface.Dispose();
         renderer.Dispose();
@@ -315,6 +320,9 @@ internal static class Program
         double dt = pet!.Tick();
         long tb = Stopwatch.GetTimestamp();
         brain!.Update(pet.Motion, dt);
+        // Where the agent card points: the top of the pet's head, in screen pixels.
+        double k = PetGeometry.Scale * dpi / 96.0;
+        PetAnchor.Set((int)(host!.petLeft + PetGeometry.HeadTop.X * k), (int)(host.petTop + PetGeometry.HeadTop.Y * k));
         tickMs += Stopwatch.GetElapsedTime(ta, tb).TotalMilliseconds;
         brainMs += Stopwatch.GetElapsedTime(tb).TotalMilliseconds;
         long t0 = Stopwatch.GetTimestamp();
@@ -383,8 +391,8 @@ internal static class Program
             case WM_LBUTTONUP: ReleaseCapture(); pet?.LeftUp(); return 0;
             case WM_CAPTURECHANGED: return 0;
             case WM_RBUTTONUP:
-                // Mac: right-click toggles the agent card (phase 3). Until then it opens the Pengu menu.
-                if (pet?.RightDown() == true) ShowMenuAtCursor();
+                // Right-click on Pengu: the agent card (as on the Mac). The Pengu menu is on the tray icon.
+                if (pet?.RightDown() == true) PanelHost.Run(AgentCard.Toggle);
                 return 0;
             case WM_DPICHANGED:
                 dpi = HiWord(w);
