@@ -2,6 +2,8 @@
 // 3D outfit from several views. Writes single PNGs plus one contact sheet per set (on a light grey background).
 //   --reactions [--fractions 0.25,0.5,0.75]   every clip at those fractions of its duration, pet view
 //   --outfits                                  every item alone + one combined outfit, pet / threeQuarter / side / back
+//   --thumbs                                   the 9 wardrobe tile pictures (3D, OutfitThumbnail)
+//   --atlas                                    the sprite atlas as the renderer gets it (raw + on a checker)
 // Common: --size 400x480 --warp --out <dir>
 using System.Globalization;
 using Pengu.Core;
@@ -14,8 +16,8 @@ static class Phase5Renders
     public static bool TryRun(string[] args, out int code)
     {
         code = 0;
-        bool reactions = args.Contains("--reactions"), outfits = args.Contains("--outfits");
-        if (!reactions && !outfits) return false;
+        bool reactions = args.Contains("--reactions"), outfits = args.Contains("--outfits"), atlas = args.Contains("--atlas"), thumbs = args.Contains("--thumbs");
+        if (!reactions && !outfits && !atlas && !thumbs) return false;
         int w = 400, h = 480;
         bool warp = false;
         string outDir = "";
@@ -39,6 +41,36 @@ static class Phase5Renders
         using (var target = new OffscreenTarget(device, w, h))
         {
             Console.WriteLine($"sprite atlas: {renderer.Sprites.AtlasSource}");
+            if (atlas)
+            {
+                var (px, from) = SpriteAtlasFile.Load(device, Path.Combine(root, "Resources", "sprites"));
+                px ??= SpritePass.PlaceholderAtlas(renderer.Sprites.Layout);
+                int aw = SpriteAtlasLayout.WidthPx, ah = SpriteAtlasLayout.HeightPx;
+                var grey = new byte[px.Length];
+                for (int i = 0; i < px.Length; i += 4)
+                {
+                    int a = px[i + 3], bg = ((i / 4 % aw / 128) + (i / 4 / aw / 128)) % 2 == 0 ? 205 : 235;   // checker per cell
+                    for (int c = 0; c < 3; c++) grey[i + c] = (byte)Math.Min(255, px[i + c] + bg * (255 - a) / 255);
+                    grey[i + 3] = 255;
+                }
+                File.WriteAllBytes(Path.Combine(outDir, "atlas_raw.png"), Png.Encode(aw, ah, px));
+                File.WriteAllBytes(Path.Combine(outDir, "atlas_on_grey.png"), Png.Encode(aw, ah, grey));
+                Console.WriteLine($"atlas ({from}) written to {outDir}");
+            }
+            if (thumbs)
+            {
+                using var tt = new OffscreenTarget(device, OutfitThumbnail.Width, OutfitThumbnail.Height);
+                int tw = OutfitThumbnail.Width, th = OutfitThumbnail.Height, n = OutfitMeshes.Ids.Count();
+                var sheetPx = new byte[tw * n * th * 4];
+                for (int k = 0; k < n; k++)
+                {
+                    var bgra = OutfitThumbnail.Render(renderer, tt, OutfitMeshes.Ids.ElementAt(k));
+                    var rgba = ImageOps.OverBackground(bgra, 250, 250, 250);
+                    for (int y = 0; y < th; y++) Array.Copy(rgba, y * tw * 4, sheetPx, (y * tw * n + k * tw) * 4, tw * 4);
+                }
+                File.WriteAllBytes(Path.Combine(outDir, "sheet_thumbs.png"), Png.Encode(tw * n, th, sheetPx));
+                Console.WriteLine($"thumbnails written to {outDir}");
+            }
             if (reactions) RenderReactions(renderer, target, w, h, fractions, outDir);
             if (outfits) RenderOutfits(renderer, target, w, h, outDir);
         }

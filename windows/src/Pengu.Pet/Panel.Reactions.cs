@@ -233,8 +233,7 @@ internal sealed partial class PanelWindow
                     Width = 74, Height = 72, CornerRadius = new CornerRadius(8), Background = Solid(Windows.UI.Color.FromArgb(235, 255, 255, 255)),
                     Child = id == null
                         ? new FontIcon { Glyph = "", FontSize = 22, Foreground = Res("TextFillColorTertiaryBrush") }
-                        : new TextBlock { Text = title, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-                                          VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4), Foreground = Solid(Windows.UI.Color.FromArgb(255, 60, 60, 66)) },
+                        : new Image { Source = Stage().Thumbnail(id), Width = 74, Height = 72, Stretch = Stretch.Uniform },
                 };
                 var inner = new StackPanel { Spacing = 3 };
                 inner.Children.Add(face);

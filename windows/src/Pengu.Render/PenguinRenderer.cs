@@ -103,7 +103,7 @@ public sealed class PenguinRenderer : IDisposable
         white = MakeTexture(1, 1, Format.R8G8B8A8_UNorm, [255, 255, 255, 255], 4, mips: false);
         // PHASE 5
         var spriteFolder = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(assets)))!, "sprites");
-        var (atlasPixels, atlasFrom) = SpriteAtlasFile.TryLoad(spriteFolder);
+        var (atlasPixels, atlasFrom) = SpriteAtlasFile.Load(device, spriteFolder);
         Sprites = new SpritePass(device, spriteFolder, atlasPixels, atlasFrom);
         Outfits = new OutfitPass(device);
     }

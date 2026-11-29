@@ -129,6 +129,21 @@ internal sealed class PanelStage : IDisposable
         timer.Stop();
     }
 
+    readonly Dictionary<string, WriteableBitmap> thumbs = [];
+
+    /// <summary>Wardrobe tile picture of an item (3D, rendered once with this stage's renderer; see OutfitThumbnail).</summary>
+    public WriteableBitmap Thumbnail(string id)
+    {
+        if (thumbs.TryGetValue(id, out var b)) return b;
+        using var t = new OffscreenTarget(device, OutfitThumbnail.Width, OutfitThumbnail.Height);
+        var bgra = OutfitThumbnail.Render(renderer, t, id);
+        b = new WriteableBitmap(OutfitThumbnail.Width, OutfitThumbnail.Height);
+        using (var s = b.PixelBuffer.AsStream()) s.Write(bgra, 0, Math.Min(bgra.Length, (int)b.PixelBuffer.Capacity));
+        b.Invalidate();
+        thumbs[id] = b;
+        return b;
+    }
+
     public void Play(string name)
     {
         if (Sleeping) Sleeping = false;
