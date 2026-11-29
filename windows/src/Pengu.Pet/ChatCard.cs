@@ -109,6 +109,7 @@ internal static class ChatCard
             IsShown = true;
             win!.AppWindow.Show(true);
             followTimer!.Start();
+            Console.WriteLine("\nchat: card shown");
         }
         win!.Activate();   // take the keyboard (Mac: makeKey)
         input?.Focus(FocusState.Programmatic);
@@ -121,6 +122,7 @@ internal static class ChatCard
         IsShown = false;
         followTimer?.Stop();
         win?.AppWindow.Hide();
+        Console.WriteLine("\nchat: card hidden");
     }
 
     static void EnsureWindow()

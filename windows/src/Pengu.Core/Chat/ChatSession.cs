@@ -114,6 +114,7 @@ public sealed class ChatSession
         var r = makeRunner();
         runner = r;
         var cached = cli;
+        Log?.Invoke($"turn started ({(first ? "new session" : "resume")}, {paths.Count} attachment(s), {dirs.Count} read folder(s))");
         Changed?.Invoke();
         Task.Run(async () =>
         {
@@ -125,6 +126,7 @@ public sealed class ChatSession
                 else
                 {
                     post(() => cli = found);
+                    if (cached == null) post(() => Log?.Invoke("claude: " + found.Executable));
                     var args = ChatLogic.Arguments(prompt, sid, first, dirs);
                     outcome = await r.Run(found, args, ev => post(() => Handle(ev, replyId, gen))).ConfigureAwait(false);
                 }

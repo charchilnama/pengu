@@ -72,8 +72,10 @@ internal static partial class FileDrop
     {
         public int DragEnter(nint dataObject, uint keyState, POINTL pt, ref uint effect)
         {
-            Armed = ChatCard.Enabled && HasFiles(dataObject);
+            bool files = HasFiles(dataObject);
+            Armed = ChatCard.Enabled && files;
             effect = Over();
+            Console.WriteLine($"\nfile drop: drag entered (files {(files ? "yes" : "no")}, chat {(ChatCard.Enabled ? "on" : "off")}, over the drop area {(effect == DROPEFFECT_COPY ? "yes" : "no")})");
             return 0;
         }
 
@@ -85,6 +87,7 @@ internal static partial class FileDrop
 
         public int DragLeave()
         {
+            if (Armed) Console.WriteLine("\nfile drop: drag left");
             Disarm();
             return 0;
         }

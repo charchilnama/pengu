@@ -210,6 +210,57 @@ public class ChatLogicTests
     }
 }
 
+/// <summary>Opt-in (Explicit): the real ChatSession + ClaudeRunner + ClaudeLocator against the user's signed-in claude.
+/// Uses the user's Claude subscription (three tiny turns). Run with:
+/// dotnet test --project tests\Pengu.Tests -c Release -- --filter-class Pengu.Tests.LiveClaudeTests --explicit only
+/// from a shell without the CLAUDE_* / ANTHROPIC_* variables of a Claude Code session.</summary>
+public class LiveClaudeTests
+{
+    [Fact(Explicit = true)]
+    public void TwoTurnsAndAnAttachedFile()
+    {
+        Assert.Null(Environment.GetEnvironmentVariable("ANTHROPIC_BASE_URL"));   // never borrow a Claude session's connection
+        var ui = new ConcurrentQueue<Action>();
+        var log = new List<string>();
+        var reactions = new List<string>();
+        var chat = new ChatSession(() => new ClaudeRunner(), ClaudeLocator.Locate, ui.Enqueue, Directory.Exists) { Log = log.Add };
+        chat.React += reactions.Add;
+        string Turn(string text, params string[] attach)
+        {
+            chat.AddAttachments(attach);
+            chat.Input = text;
+            chat.Send();
+            var sw = Stopwatch.StartNew();
+            while (sw.Elapsed.TotalSeconds < 180)
+            {
+                while (ui.TryDequeue(out var a)) a();
+                if (!chat.IsSending) break;
+                Thread.Sleep(20);
+            }
+            Assert.False(chat.IsSending, "turn timed out");
+            var last = chat.Messages[^1];
+            Assert.True(last.Role == ChatRole.Assistant, $"{last.Role}: {last.Text}");
+            return last.Text;
+        }
+        string a1 = Turn("Please remember the number 7341. Reply with just OK.");
+        string a2 = Turn("What number did I ask you to remember? Reply with just the number.");
+        Assert.Contains("7341", a2);                                            // the second turn resumed the session
+        string dir = Path.Combine(Path.GetTempPath(), $"pengu chat test {Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "secret word.txt");                     // a space: quoted path in the prompt
+        File.WriteAllText(file, "The secret word is pinecone-42.");
+        try
+        {
+            string a3 = Turn("What is the secret word in this file? Reply with just the word.", file);
+            Assert.Contains("pinecone-42", a3);                                 // Read worked through --add-dir
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+        Assert.Equal(6, chat.Messages.Count);
+        Assert.Equal(["thinking", "typing", "love"], reactions.Take(3));
+        TestContext.Current.SendDiagnosticMessage($"replies: [{a1}] [{a2}] | log: {string.Join(" / ", log)}");
+    }
+}
+
 public class DropOutlineTests
 {
     [Fact]
