@@ -58,18 +58,27 @@ try {
     if ($csproj -notmatch "<PenguUpdatePublicKey>$([regex]::Escape($pubKey))</PenguUpdatePublicKey>") { Fail "Pengu.Pet.csproj's PenguUpdatePublicKey is not the public key of $Key" }
 
     Step 'hook helper (Native AOT)'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $win 'tools\publish-hook.ps1') | Out-Host
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $win 'tools\publish-hook.ps1') -Ship | Out-Host
     $hook = Join-Path $win 'src\Pengu.Hook\bin\aot\pengu-hook.exe'
     if (-not (Test-Path $hook)) { Fail 'pengu-hook.exe was not built' }
 
     Step "Pengu $Version ($Build), self-contained"
+    # PDBs embedded (stack traces in pengu.log keep line numbers) and every build path mapped to X:\pengu\windows,
+    # so the public binaries carry no local user folder.
     dotnet publish src/Pengu.Pet/Pengu.Pet.csproj -c Release -r win-x64 -p:PenguShip=true -p:Version=$Version -p:PenguBuild=$Build `
-        --artifacts-path out\ship-build -o $pub -nologo -v q
+        -p:DebugType=embedded "-p:PathMap=$win=X:\pengu\windows" --artifacts-path out\ship-build -o $pub -nologo -v q
     if ($LASTEXITCODE -ne 0) { Fail 'publish failed' }
     Copy-Item $hook $pub
     foreach ($f in 'Pengu.Pet.exe', 'Pengu.Pet.pri', 'pengu-hook.exe', 'Resources\penguin\blockout.glb', 'Resources\penguin\params.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll') {
         if (-not (Test-Path (Join-Path $pub $f))) { Fail "the build is missing $f" }
     }
+    # The release is public: no shipped file may contain this machine's user folder (ASCII or UTF-16).
+    $home8 = [Text.Encoding]::ASCII.GetBytes($env:USERPROFILE); $home16 = [Text.Encoding]::Unicode.GetBytes($env:USERPROFILE)
+    $leaks = Get-ChildItem $pub -Recurse -File | Where-Object {
+        $s = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($_.FullName))
+        $s.Contains([Text.Encoding]::GetEncoding(28591).GetString($home8)) -or $s.Contains([Text.Encoding]::GetEncoding(28591).GetString($home16))
+    }
+    if ($leaks) { Fail "these files contain the local user folder path: $(($leaks | ForEach-Object Name) -join ', ')" }
 
     Step 'Velopack package'
     if (-not $Notes) { $Notes = Join-Path $out 'notes.md'; "Pengu for Windows $Version." | Out-File $Notes -Encoding utf8 } else { Copy-Item $Notes (Join-Path $out 'notes.md') }
