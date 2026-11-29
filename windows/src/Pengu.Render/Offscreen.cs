@@ -65,7 +65,8 @@ public sealed class OffscreenTarget : IDisposable
         resolved = device.CreateTexture2D(new Texture2DDescription
         {
             Width = (uint)width, Height = (uint)height, ArraySize = 1, MipLevels = 1, Format = PenguinRenderer.ColorFormat,
-            SampleDescription = new SampleDescription(1, 0), Usage = ResourceUsage.Default, BindFlags = BindFlags.ShaderResource,
+            // PHASE 8: also a render target, so the effects FRONT layer (Direct2D) can draw on the resolved image.
+            SampleDescription = new SampleDescription(1, 0), Usage = ResourceUsage.Default, BindFlags = BindFlags.ShaderResource | BindFlags.RenderTarget,
         });
         staging = device.CreateTexture2D(new Texture2DDescription
         {
@@ -83,12 +84,14 @@ public sealed class OffscreenTarget : IDisposable
         ctx.ClearDepthStencilView(Dsv, DepthStencilClearFlags.Depth, 1, 0);
     }
 
-    /// <summary>Resolves and reads back premultiplied BGRA8 rows (tightly packed, top row first).</summary>
-    public byte[] ReadBgra()
+    /// <summary>Resolves and reads back premultiplied BGRA8 rows (tightly packed, top row first). <paramref name="overlay"/>
+    /// (PHASE 8) draws on the resolved image before it is read (effects FRONT layer).</summary>
+    public byte[] ReadBgra(Action<ID3D11Texture2D>? overlay = null)
     {
         var ctx = device.ImmediateContext;
         if (Samples > 1) ctx.ResolveSubresource(resolved, 0, color, 0, PenguinRenderer.ColorFormat);
         else ctx.CopyResource(resolved, color);
+        overlay?.Invoke(resolved);
         ctx.CopyResource(staging, resolved);
         var map = ctx.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
         var outp = new byte[Width * Height * 4];

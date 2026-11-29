@@ -27,6 +27,10 @@ internal sealed class PanelStage : IDisposable
     readonly PenguinBrain brain;
     readonly PetMotion motion = new();
     readonly PetOutfit outfit = new();
+    // PHASE 8: fall and drag / throw scene previews (Mac: the stage has its own EffectsHost)
+    readonly Pengu.Core.Effects.EffectsHost effects = new();
+    EffectsLayers? layers;
+    bool layersFailed;
     readonly DispatcherQueueTimer timer;
     readonly Stopwatch clock = Stopwatch.StartNew();
     double last;
@@ -53,7 +57,7 @@ internal sealed class PanelStage : IDisposable
         var (d, _) = GpuDevice.Create(false);
         device = d;
         renderer = new PenguinRenderer(device, AssetsFolder());
-        brain = new PenguinBrain(renderer.Scene, () => PetPrefs.Current, catalog: ReactionCatalog.Shared)
+        brain = new PenguinBrain(renderer.Scene, () => PetPrefs.Current, catalog: ReactionCatalog.Shared, effects: effects)   // PHASE 8: effects
         {
             AutomaticReactions = false,   // the preview penguin never reacts to real agents or the clock
         };
@@ -183,10 +187,35 @@ internal sealed class PanelStage : IDisposable
         renderer.Scene.RootYawOffset = previewMode ? previewYaw : 0;
         var cam = PenguinCamera.Pet((float)target.Width / target.Height);
         target.Clear();
-        renderer.Encode(target.Rtv, target.Dsv, target.Width, target.Height, cam.ViewProj, cam.Eye);
-        var bgra = target.ReadBgra();   // premultiplied BGRA, top row first: what WriteableBitmap wants
+        byte[] bgra;   // premultiplied BGRA, top row first: what WriteableBitmap wants
+        if (effects.IsActive && Layers() is { } fx)
+        {
+            // PHASE 8: a fall / throw scene preview: vector layers under and over the penguin
+            int tw = target.Width, th = target.Height;
+            try { fx.DrawBehind(tw, th, c => effects.Draw(c, tw, Pengu.Core.Effects.OverlayLayer.Behind)); }
+            catch (Exception e) { fx.ClearBehind(); PanelHost.LogError("stage effects (behind)", e); }
+            renderer.Encode(target.Rtv, target.Dsv, tw, th, cam.ViewProj, cam.Eye, fx.HasBehind ? fx.CompositeBehind : null);
+            bgra = target.ReadBgra(img =>
+            {
+                try { fx.DrawFront(img, c => effects.Draw(c, tw, Pengu.Core.Effects.OverlayLayer.Front)); }
+                catch (Exception e) { PanelHost.LogError("stage effects (front)", e); }
+            });
+        }
+        else
+        {
+            renderer.Encode(target.Rtv, target.Dsv, target.Width, target.Height, cam.ViewProj, cam.Eye);
+            bgra = target.ReadBgra();
+        }
         using (var s = bitmap.PixelBuffer.AsStream()) s.Write(bgra, 0, Math.Min(bgra.Length, (int)bitmap.PixelBuffer.Capacity));
         bitmap.Invalidate();
+    }
+
+    EffectsLayers? Layers()
+    {
+        if (layers != null || layersFailed) return layers;
+        try { layers = new EffectsLayers(device); }
+        catch (Exception e) { layersFailed = true; PanelHost.LogError("stage effects layers", e); }
+        return layers;
     }
 
     /// <summary>Same lookup as Program.AssetsFolder: the nearest Resources/penguin above the app folder.</summary>
@@ -201,6 +230,7 @@ internal sealed class PanelStage : IDisposable
     {
         timer.Stop();
         image = null;
+        layers?.Dispose();   // PHASE 8
         target?.Dispose();
         renderer.Dispose();
         device.Dispose();

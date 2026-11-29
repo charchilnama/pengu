@@ -8,6 +8,7 @@ using Pengu.Core;
 using Pengu.Render;
 
 if (Phase5Renders.TryRun(args, out int phase5Code)) return phase5Code;   // PHASE 5: --reactions / --outfits (Phase5Renders.cs)
+if (Phase8Renders.TryRun(args, out int phase8Code)) return phase8Code;   // PHASE 8: --effects (Phase8Renders.cs)
 
 string state = "rest", view = "pet", outDir = "", shellsArg = "auto";
 double t = 0;

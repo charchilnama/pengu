@@ -98,11 +98,17 @@ public sealed class CompositionSurface : IDisposable
         ctx.ClearDepthStencilView(Dsv!, DepthStencilClearFlags.Depth, 1, 0);
     }
 
-    /// <summary>Resolves the MSAA target into the back buffer and presents (no vsync wait: the caller paces frames).</summary>
-    public void Present()
+    /// <summary>Resolves the MSAA target into the back buffer and presents (no vsync wait: the caller paces frames).
+    /// <paramref name="overlay"/> (PHASE 8) draws on the resolved back buffer before it is presented (effects FRONT layer).</summary>
+    public void Present(Action<ID3D11Texture2D>? overlay = null)
     {
         using var back = swapChain.GetBuffer<ID3D11Texture2D>(0);
         device.ImmediateContext.ResolveSubresource(back, 0, msaa!, 0, PenguinRenderer.ColorFormat);
+        if (overlay != null)
+        {
+            try { overlay(back); }
+            catch (Exception e) { Console.Error.WriteLine($"\neffects front layer failed: {e.Message}"); }
+        }
         swapChain.Present(0, PresentFlags.None);
     }
 

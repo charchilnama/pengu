@@ -102,6 +102,26 @@ internal static class Program
     static PenguinRenderer? renderer;
     static PenguinBrain? brain;
     static readonly PetOutfit petOutfit = new();   // PHASE 5: worn 3D outfit (fades, sway, wear list)
+    // PHASE 8: fall / drag-throw scenes (the brain's IBrainEffects) and their Direct2D layers (made on first use)
+    static readonly Pengu.Core.Effects.EffectsHost effectsHost = new();
+    static EffectsLayers? effectLayers;
+    static bool effectLayersFailed;
+    static string lastEffectsError = "";
+
+    static EffectsLayers? EffectLayers()
+    {
+        if (effectLayers != null || effectLayersFailed) return effectLayers;
+        try { effectLayers = new EffectsLayers(renderer!.Device); }
+        catch (Exception e) { effectLayersFailed = true; Console.Error.WriteLine($"\neffects layers unavailable: {e.Message}"); }
+        return effectLayers;
+    }
+
+    static void LogEffectsError(Exception e)
+    {
+        if (e.Message == lastEffectsError) return;
+        lastEffectsError = e.Message;
+        Console.Error.WriteLine($"\neffects behind layer failed: {e}");
+    }
     static PetController? pet;
     static Settings settings = new();
     static Tray? tray;
@@ -230,7 +250,8 @@ internal static class Program
         UpdateShellScale();
         brain = new PenguinBrain(renderer.Scene, () => PetPrefs.Current,
                                  catalog: Pengu.Core.Reactions.ReactionCatalog.Shared,   // PHASE 5: the 12 reaction clips
-                                 sound: Phase6.BrainSound, music: Phase6.BrainMusic);    // PHASE 6: sound + music ports
+                                 sound: Phase6.BrainSound, music: Phase6.BrainMusic,     // PHASE 6: sound + music ports
+                                 effects: effectsHost);                                  // PHASE 8: fall and drag-throw scenes
         brain.IdleReactions.SetFrequency(PetPrefs.Current.IdleReactions);
         host = new Host();
         pet = new PetController(host, brain, settings, () => clock.Elapsed.TotalSeconds);
@@ -360,8 +381,19 @@ internal static class Program
         long t0 = Stopwatch.GetTimestamp();
         var cam = PenguinCamera.Pet((float)pxW / pxH);
         surface!.Clear();
-        renderer!.Encode(surface.Rtv!, surface.Dsv!, pxW, pxH, cam.ViewProj, cam.Eye);
-        surface.Present();
+        // PHASE 8: while a fall / throw scene plays, its vector layers are drawn under and over the penguin.
+        if (effectsHost.IsActive && EffectLayers() is { } fx)
+        {
+            try { fx.DrawBehind(pxW, pxH, c => effectsHost.Draw(c, pxW, Pengu.Core.Effects.OverlayLayer.Behind)); }
+            catch (Exception e) { fx.ClearBehind(); LogEffectsError(e); }
+            renderer!.Encode(surface.Rtv!, surface.Dsv!, pxW, pxH, cam.ViewProj, cam.Eye, fx.HasBehind ? fx.CompositeBehind : null);
+            surface.Present(back => fx.DrawFront(back, c => effectsHost.Draw(c, pxW, Pengu.Core.Effects.OverlayLayer.Front)));
+        }
+        else
+        {
+            renderer!.Encode(surface.Rtv!, surface.Dsv!, pxW, pxH, cam.ViewProj, cam.Eye);
+            surface.Present();
+        }
         renderMs += Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
         frames++;
     }

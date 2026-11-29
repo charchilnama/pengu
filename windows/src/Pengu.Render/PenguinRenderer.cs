@@ -168,14 +168,17 @@ public sealed class PenguinRenderer : IDisposable
         return srv;
     }
 
-    /// <summary>Draws the penguin into the bound targets (rtv + dsv, already cleared). Viewport in pixels.</summary>
-    public void Encode(ID3D11RenderTargetView rtv, ID3D11DepthStencilView dsv, int width, int height, Mat4 viewProj, System.Numerics.Vector3 camPos)
+    /// <summary>Draws the penguin into the bound targets (rtv + dsv, already cleared). Viewport in pixels.
+    /// <paramref name="underlay"/> (PHASE 8): drawn first, under the shadow and the penguin (the effects BEHIND layer).</summary>
+    public void Encode(ID3D11RenderTargetView rtv, ID3D11DepthStencilView dsv, int width, int height, Mat4 viewProj, System.Numerics.Vector3 camPos,
+                       Action<ID3D11DeviceContext>? underlay = null)
     {
         LastTriangles = 0;
         LastDrawCalls = 0;
         var ctx = Context;
         ctx.OMSetRenderTargets(rtv, dsv);
         ctx.RSSetViewport(new Viewport(0, 0, width, height, 0, 1));
+        if (underlay != null) { underlay(ctx); LastDrawCalls++; }   // PHASE 8: effects behind layer
         ctx.RSSetState(raster);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleStrip);
 

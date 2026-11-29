@@ -105,17 +105,81 @@ internal sealed partial class PanelWindow
 
         foreach (var clip in ReactionCatalog.Shared.All) right.Children.Add(ReactionCard(clip, st));
 
-        right.Children.Add(new TextBlock { Text = "Falls and drag & throw", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+        // PHASE 8: Mac ReactionsPage "Falls" and "Drag & throw" sections (FallCard).
+        right.Children.Add(new TextBlock { Text = "Falls", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
         right.Children.Add(new TextBlock
         {
-            Text = "The Mac also previews the fall scenes and the drag / throw scenes here. On Windows they come with the effects port, not yet.",
+            Text = "What Pengu does when you let go of it high above the floor (random pick). Preview them here.",
             FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush"),
         });
+        foreach (var make in Pengu.Core.Effects.FallDirector.All)
+        {
+            var f = make();
+            string name = "fall." + f.Id;
+            right.Children.Add(SceneCard(f.Title, f.Duration, FallBlurbs.GetValueOrDefault(f.Id, ""), () =>
+            {
+                st.Play(name);
+                if (ReactionFeedback.AlsoOnDesktop) bridge.Post(() => Program.Pet!.PlayReaction(name));
+            }));
+        }
+        right.Children.Add(new TextBlock { Text = "Drag & throw", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+        right.Children.Add(new TextBlock
+        {
+            Text = "What happens while you hold Pengu and when you let go fast. On the stage the window cannot fly, so the motion is simulated.",
+            FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush"),
+        });
+        foreach (var (id, title, blurb) in DragScenes)
+            right.Children.Add(SceneCard(title, null, blurb, () => st.Play(id)));
 
         var scroll = new ScrollViewer { Content = right };
         Grid.SetColumn(scroll, 1);
         grid.Children.Add(scroll);
         nav.Content = grid;
+    }
+
+    // PHASE 8: Mac ReactionsPage.fallBlurbs / dragScenes
+    static readonly Dictionary<string, string> FallBlurbs = new()
+    {
+        ["cool"] = "Pilot chute, canopy opens, sunglasses glint, swings and lands.",
+        ["plane"] = "A pilot penguin flies in, hooks a ring on its head and sets it down.",
+        ["hat"] = "A propeller hat drops on, whirrs, lowers it, then pops off.",
+        ["cape"] = "Crouch, launch, banking flight, hero pose and ta-da.",
+    };
+
+    static readonly (string Id, string Title, string Blurb)[] DragScenes =
+    [
+        ("drag.held", "Held", "Hangs by the scruff and swings. Low: surprised with a “!”. High or fast: worried, sweat, wind lines."),
+        ("drag.dizzy", "Shake (dizzy)", "Shake it hard (4 quick reversals): spiral eyes and orbiting stars."),
+        ("throw.fly", "Throw", "Spins, afterimages, speed lines, comet sparkles, “WHEE!”, bounces, then a dizzy get-up."),
+        ("throw.rocket", "Rocket", "A very fast fling: flame, smoke, “ZOOM!”, hard “BONK!” landing."),
+        ("throw.wall", "Wall splat", "Squashed flat against the wall (“SPLAT!”), slides down, peels off."),
+        ("throw.ceiling", "Ceiling bonk", "Sticks to the ceiling (“BONK!”), stars, then drops."),
+    ];
+
+    /// <summary>Mac FallCard: title, optional duration, blurb, Play.</summary>
+    Border SceneCard(string title, double? duration, string blurb, Action play)
+    {
+        var sp = new StackPanel { Spacing = 8 };
+        var top = new Grid();
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        if (duration is double d)
+        {
+            var dur = new TextBlock { Text = $"{d:0.0} s", FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush"), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(dur, 1);
+            top.Children.Add(dur);
+        }
+        sp.Children.Add(top);
+        sp.Children.Add(new TextBlock { Text = blurb, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush") });
+        var btn = new Button { Content = "▶  Play", HorizontalAlignment = HorizontalAlignment.Stretch, Background = Solid(Accent), Foreground = Solid(Colors.White) };
+        btn.Click += (_, _) => play();
+        sp.Children.Add(btn);
+        return new Border
+        {
+            Child = sp, Padding = new Thickness(14), CornerRadius = new CornerRadius(10),
+            Background = Res("CardBackgroundFillColorDefaultBrush"), BorderBrush = Res("CardStrokeColorDefaultBrush"), BorderThickness = new Thickness(1),
+        };
     }
 
     Border ReactionCard(ReactionClip clip, PanelStage st)
