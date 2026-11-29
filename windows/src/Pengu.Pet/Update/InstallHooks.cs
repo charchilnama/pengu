@@ -47,9 +47,11 @@ internal static class InstallHooks
         return done;
     }
 
-    /// <summary>Uninstall: remove Pengu's entries from every agent that has them, then the helper copy and the login item.</summary>
+    /// <summary>Uninstall: stop a running Pengu from this install, remove Pengu's entries from every agent that has them,
+    /// then the helper copy and the login item.</summary>
     internal static void UninstallCleanup()
     {
+        StopOtherInstances();
         string helper = Program.BundledHelperPath();
         Disconnect("Claude Code", () =>
         {
@@ -77,6 +79,53 @@ internal static class InstallHooks
         catch (Exception e) { AppLog.Write($"uninstall: helper copy not removed ({e.Message})"); }
         try { if (LaunchAtLogin.IsEnabled) { LaunchAtLogin.Set(false); AppLog.Write("uninstall: launch at login switched off"); } }
         catch (Exception e) { AppLog.Write($"uninstall: launch at login not changed ({e.Message})"); }
+    }
+
+    /// <summary>Found in the first live uninstall (2026-11-29): Velopack's own running-process check missed the running
+    /// Pengu ("0 matched directory"), so its files stayed locked and the install folder was left behind. Pengu instances
+    /// started from this install's folder are asked to quit (WM_CLOSE to the pet window: the normal shutdown that saves
+    /// settings), then stopped if still running after 5 s. Never touches a Pengu started from anywhere else.</summary>
+    static void StopOtherInstances()
+    {
+        string dir = Path.GetFullPath(AppContext.BaseDirectory);
+        var mine = System.Diagnostics.Process.GetProcessesByName("Pengu.Pet")
+            .Where(p => p.Id != Environment.ProcessId)
+            .Where(p =>
+            {
+                try { return p.MainModule?.FileName is { } f && Path.GetFullPath(f).StartsWith(dir, StringComparison.OrdinalIgnoreCase); }
+                catch { return false; }
+            })
+            .ToList();
+        if (mine.Count == 0) return;
+        foreach (var p in mine) PostCloseToPetWindows((uint)p.Id);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        foreach (var p in mine)
+        {
+            int left = (int)Math.Max(0, (deadline - DateTime.UtcNow).TotalMilliseconds);
+            if (!p.WaitForExit(left))
+            {
+                try { p.Kill(); p.WaitForExit(3000); AppLog.Write($"uninstall: running Pengu (pid {p.Id}) stopped"); }
+                catch (Exception e) { AppLog.Write($"uninstall: running Pengu (pid {p.Id}) could not be stopped ({e.Message})"); }
+            }
+            else AppLog.Write($"uninstall: running Pengu (pid {p.Id}) quit");
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern nint FindWindowExW(nint parent, nint after, string? cls, string? title);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PostMessageW(nint hwnd, uint msg, nint w, nint l);
+
+    static void PostCloseToPetWindows(uint pid)
+    {
+        // Program.ClassName: the pet window and the tray window share the class; closing the pet window ends the loop.
+        for (nint h = FindWindowExW(0, 0, "PenguPetWindow", null); h != 0; h = FindWindowExW(0, h, "PenguPetWindow", null))
+        {
+            GetWindowThreadProcessId(h, out uint owner);
+            if (owner == pid) PostMessageW(h, 0x0010 /* WM_CLOSE */, 0, 0);
+        }
     }
 
     static void Disconnect(string name, Func<string?> remove)

@@ -67,7 +67,7 @@ try {
         --artifacts-path out\ship-build -o $pub -nologo -v q
     if ($LASTEXITCODE -ne 0) { Fail 'publish failed' }
     Copy-Item $hook $pub
-    foreach ($f in 'Pengu.Pet.exe', 'pengu-hook.exe', 'Resources\penguin\blockout.glb', 'Resources\penguin\params.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll') {
+    foreach ($f in 'Pengu.Pet.exe', 'Pengu.Pet.pri', 'pengu-hook.exe', 'Resources\penguin\blockout.glb', 'Resources\penguin\params.json', 'Microsoft.WindowsAppRuntime.Bootstrap.dll') {
         if (-not (Test-Path (Join-Path $pub $f))) { Fail "the build is missing $f" }
     }
 

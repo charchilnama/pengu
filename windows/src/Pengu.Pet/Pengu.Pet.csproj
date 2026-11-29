@@ -42,6 +42,13 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <DefineConstants>$(DefineConstants);PENGU_SHIP</DefineConstants>
   </PropertyGroup>
+  <!-- The merged resource index (Pengu.Pet.pri: WinUI's theme brushes etc.) is built but not copied by dotnet publish for
+       an unpackaged app with EnableMsixTooling off; without it the panel fails with "Cannot find a resource with the
+       given key: TextFillColorSecondaryBrush" (found in the first installed run, 2026-11-29). -->
+  <Target Name="PenguCopyPriOnPublish" AfterTargets="Publish" Condition="'$(PenguShip)' == 'true'">
+    <Error Condition="!Exists('$(OutDir)$(TargetName).pri')" Text="$(OutDir)$(TargetName).pri was not built" />
+    <Copy SourceFiles="$(OutDir)$(TargetName).pri" DestinationFolder="$(PublishDir)" />
+  </Target>
   <ItemGroup Condition="'$(PenguShip)' == 'true'">
     <None Include="..\..\..\Resources\penguin\**\*" Link="Resources\penguin\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
     <None Include="..\..\..\Resources\sprites\**\*" Link="Resources\sprites\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
