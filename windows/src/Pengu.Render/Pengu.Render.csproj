@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Direct3D 11 renderer for the penguin (port of Sources/Pengu/Render/PenguinRenderer.swift + PenguinShaders.metal). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Pengu.Render</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pinned exact versions (user-approved 2026-11-29; see docs/WINDOWS_HANDOFF.md). -->
+    <PackageReference Include="Vortice.Direct3D11" Version="[3.8.3]" />
+    <PackageReference Include="Vortice.DXGI" Version="[3.8.3]" />
+    <PackageReference Include="Vortice.DirectComposition" Version="[3.8.3]" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="[3.8.3]" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Pengu.Core\Pengu.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Shaders\Penguin.hlsl" LogicalName="Penguin.hlsl" />
+  </ItemGroup>
+</Project>

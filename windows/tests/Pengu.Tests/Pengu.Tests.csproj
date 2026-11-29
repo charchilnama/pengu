@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Pengu.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pinned exact versions (user-approved 2026-11-29). -->
+    <PackageReference Include="xunit.v3" Version="[4.0.3]" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="[4.0.1]" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[18.12.0]" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Pengu.Core\Pengu.Core.csproj" />
+    <ProjectReference Include="..\..\src\Pengu.Render\Pengu.Render.csproj" />
+  </ItemGroup>
+</Project>
