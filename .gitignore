@@ -34,3 +34,6 @@ tools/interactlab/interactlab
 tools/outfitlab/lab3d/lab3d
 tools/panellab/cursor
 tools/panellab/panellab
+
+# compiled spec exporter
+tools/specexport/specexport

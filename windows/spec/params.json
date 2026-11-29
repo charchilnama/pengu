@@ -1,0 +1,862 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "tools/specexport (Swift exporter in the Pengu Mac repo) run against the Mac sources under Sources/Pengu; double-precision unless a value says Float; floats printed with 9 significant digits",
+  "conventions": "Every entry is {value, source, origin}. Lengths in design points (the 200x240 window), time in seconds, angles in radians. origin=copied means the number was typed into the exporter because the symbol is private or not linkable.",
+  "petGeometry": {
+    "panelSize": {
+      "value": [200,240],
+      "source": "Pet/PetGeometry.swift : PetGeometry.panelSize (width, height; window points, y up, origin bottom-left)",
+      "origin": "exported"
+    },
+    "referenceHeight": {
+      "value": 180,
+      "source": "Pet/PetGeometry.swift : PetGeometry.referenceHeight",
+      "origin": "exported"
+    },
+    "cameraTarget": {
+      "value": [0,2.08999991,0],
+      "source": "Pet/PetGeometry.swift : PetGeometry.cameraTarget",
+      "origin": "exported"
+    },
+    "cameraDistance": {
+      "value": 9.86699963,
+      "source": "Pet/PetGeometry.swift : PetGeometry.cameraDistance",
+      "origin": "exported"
+    },
+    "cameraElevation": {
+      "value": 0.449999988,
+      "source": "Pet/PetGeometry.swift : PetGeometry.cameraElevation",
+      "origin": "exported"
+    },
+    "fovYDegrees": {
+      "value": 30,
+      "source": "Pet/PetGeometry.swift : PetGeometry.fovY",
+      "origin": "exported"
+    },
+    "nearFar": {
+      "value": [0.1,100],
+      "source": "Pet/PetGeometry.swift : PetGeometry.camera(aspect:) (literals passed to perspective)",
+      "origin": "copied"
+    },
+    "aspect": {
+      "value": 0.833333313,
+      "source": "Pet/PetGeometry.swift : PetGeometry.aspect (Float)",
+      "origin": "exported"
+    },
+    "cameraEye": {
+      "value": [0,2.53999996,9.86699963],
+      "source": "Pet/PetGeometry.swift : PetGeometry.camera().eye (Float)",
+      "origin": "exported"
+    },
+    "viewProj": {
+      "value": [4.47846127,0,0,0,0,3.72817564,-0.0456048213,-0.0455592163,0,-0.170029327,-0.999961555,-0.998961568,0,-7.79188681,9.88235569,9.9724741],
+      "source": "Pet/PetGeometry.swift : PetGeometry.camera().viewProj, column-major 16 values, Float; right-handed look-at, Metal NDC z in 0...1 (Render/PenguinRenderer.swift perspective/lookAt)",
+      "origin": "exported"
+    },
+    "feetPoint": {
+      "value": [100,23.3062792],
+      "source": "Pet/PetGeometry.swift : PetGeometry.feetPoint = project(0, 0, 0.25)",
+      "origin": "exported"
+    },
+    "headPoint": {
+      "value": [100,102.315173],
+      "source": "Pet/PetGeometry.swift : PetGeometry.headPoint = project(0, 1.75, 0.6)",
+      "origin": "exported"
+    },
+    "headTop": {
+      "value": [100,144.064679],
+      "source": "Pet/PetGeometry.swift : PetGeometry.headTop = project(0, 2.62, 0)",
+      "origin": "exported"
+    },
+    "bodyRect": {
+      "value": [54.8442185,23.7868452,90.311569,120.277834],
+      "source": "Pet/PetGeometry.swift : PetGeometry.bodyRect (x, y, width, height); hit area is the ELLIPSE inscribed in it",
+      "origin": "exported"
+    },
+    "headgearBoxesModelSpace": {
+      "value": {
+        "beanie": [
+          [-1.25999999,1.25999999,1.79999995,2.16000009],
+          [-1.21000004,1.21000004,2.1099999,2.46000004],
+          [-1.07000005,1.07000005,2.42000008,2.76999998],
+          [-0.75999999,0.75999999,2.73000002,3.07999992],
+          [-0.600000024,0.600000024,3.03999996,3.38000011],
+          [-0.430000007,0.430000007,3.33999991,3.51999998]
+        ],
+        "partyhat": [
+          [-0.699999988,0.689999998,2.54999995,2.9000001],
+          [-0.550000012,0.689999998,2.8599999,3.21000004],
+          [-0.389999986,0.689999998,3.17000008,3.51999998],
+          [-0.239999995,0.74000001,3.47000003,3.81999993],
+          [-0.0900000036,0.75,3.77999997,4.03999996]
+        ],
+        "tophat": [
+          [-1.27999997,1.28999996,2.50999999,2.8599999],
+          [-1.02999997,1.11000001,2.81999993,3.17000008],
+          [-0.860000014,0.800000012,3.11999989,3.47000003],
+          [-0.850000024,0.790000021,3.43000007,3.73000002]
+        ],
+        "headphones": [
+          [-1.46000004,-0.689999998,1.23000002,1.58000004],
+          [0.899999976,1.46000004,1.23000002,1.58000004],
+          [-1.46000004,-0.660000026,1.53999996,1.88999999],
+          [0.930000007,1.46000004,1.53999996,1.88999999],
+          [-1.45000005,-0.649999976,1.85000002,2.20000005],
+          [0.899999976,1.45000005,1.85000002,2.20000005],
+          [-1.27999997,-0.720000029,2.16000009,2.50999999],
+          [0.75999999,1.27999997,2.16000009,2.50999999],
+          [-1.05999994,-0.239999995,2.46000004,2.81999993],
+          [0.289999992,1.05999994,2.46000004,2.81999993],
+          [-0.699999988,0.680000007,2.76999998,3.11999989]
+        ]
+      },
+      "source": "Pet/PetGeometry.swift : PetGeometry.headgearBoxes (private; each box = xMin, xMax, yMin, yMax in model units; verified against setHeadgear at export time)",
+      "origin": "copied"
+    },
+    "headgearRectsWindowPoints": {
+      "value": {
+        "beanie": [
+          [42.9464638,106.882267,114.201838,16.2893486],
+          [45.1321423,120.905972,109.824437,15.8814955],
+          [51.4110088,134.969831,97.2566724,15.927043],
+          [65.4386997,149.07403,69.1786528,15.972805],
+          [72.6755738,163.218741,54.6919584,15.56036],
+          [80.3902447,176.945915,39.2359078,8.25468063]
+        ],
+        "partyhat": [
+          [68.1937099,140.879574,63.2090092,15.9462118],
+          [74.9734759,155.000753,56.4743757,15.9920454],
+          [82.2284222,169.162502,49.2646933,16.0380936],
+          [89.0484154,182.906227,44.7739303,16.0828114],
+          [95.8872378,197.148356,38.4272635,11.9767141]
+        ],
+        "tophat": [
+          [41.8506801,139.060435,116.847879,15.9403181],
+          [53.140831,153.176379,97.4398136,15.9861231],
+          [60.8204722,166.875587,75.6848216,16.0306406],
+          [61.220336,181.071525,74.8722076,13.7769556]
+        ],
+        "headphones": [
+          [34.0634704,81.2010098,34.7245574,15.7532358],
+          [140.645802,81.2010098,25.3969193,15.7532358],
+          [33.9694321,95.1513004,36.1329854,15.7982397],
+          [142.060566,95.1513004,24.0765095,15.7982397],
+          [34.3280256,109.141452,36.1852646,15.8434224],
+          [140.761912,109.141452,25.016129,15.8434224],
+          [41.9445813,123.171616,25.3464222,15.8888197],
+          [134.470403,123.171616,23.6789107,15.8888197],
+          [51.8562198,136.787467,37.2251391,16.3889122],
+          [113.171411,136.787467,35.0525856,16.3889122],
+          [68.1613326,150.896873,62.8178239,15.978713]
+        ]
+      },
+      "source": "Pet/PetGeometry.swift : PetGeometry.headgearRects after setHeadgear(id) (x, y, width, height)",
+      "origin": "exported"
+    }
+  },
+  "petLogic": {
+    "walkSpeedRange": {
+      "value": [40,55],
+      "source": "Pet/PetLogic.swift : PetLogic.walkSpeedRange (pt/s, design points)",
+      "origin": "exported"
+    },
+    "minWalkDistance": {
+      "value": 80,
+      "source": "Pet/PetLogic.swift : PetLogic.minWalkDistance",
+      "origin": "exported"
+    },
+    "hopDuration": {
+      "value": 0.55,
+      "source": "Pet/PetLogic.swift : PetLogic.hopDuration",
+      "origin": "exported"
+    },
+    "hopHeight": {
+      "value": 28,
+      "source": "Pet/PetLogic.swift : PetLogic.hopHeight",
+      "origin": "exported"
+    },
+    "travelDuration": {
+      "value": 0.9,
+      "source": "Pet/PetLogic.swift : PetLogic.travelDuration",
+      "origin": "exported"
+    },
+    "travelChance": {
+      "value": 0.15,
+      "source": "Pet/PetLogic.swift : PetLogic.travelChance",
+      "origin": "exported"
+    },
+    "noticeDistance": {
+      "value": 130,
+      "source": "Pet/PetLogic.swift : PetLogic.noticeDistance",
+      "origin": "exported"
+    },
+    "sleepCursorDistance": {
+      "value": 150,
+      "source": "Pet/PetLogic.swift : PetLogic.sleepCursorDistance",
+      "origin": "exported"
+    },
+    "sleepDelayRange": {
+      "value": [180,300],
+      "source": "Pet/PetLogic.swift : PetLogic.sleepDelayRange (seconds)",
+      "origin": "exported"
+    },
+    "lookDuration": {
+      "value": [2,5],
+      "source": "Pet/PetLogic.swift : PetLogic.lookDuration",
+      "origin": "exported"
+    },
+    "restDuration": {
+      "value": [3,8],
+      "source": "Pet/PetLogic.swift : PetLogic.restDuration",
+      "origin": "exported"
+    },
+    "pauseBetween": {
+      "value": [0.4,1.2],
+      "source": "Pet/PetLogic.swift : PetLogic.pauseBetween",
+      "origin": "exported"
+    },
+    "dragMargin": {
+      "value": 24,
+      "source": "Pet/PetLogic.swift : PetLogic.dragMargin",
+      "origin": "exported"
+    },
+    "dragThreshold": {
+      "value": 3,
+      "source": "Pet/PetLogic.swift : PetLogic.dragThreshold (pt before a press becomes a drag)",
+      "origin": "exported"
+    },
+    "gravity": {
+      "value": 2400,
+      "source": "Pet/PetLogic.swift : PetLogic.gravity (straight drop, pt/s^2; PetFlight has its own)",
+      "origin": "exported"
+    },
+    "maxFallSpeed": {
+      "value": 1400,
+      "source": "Pet/PetLogic.swift : PetLogic.maxFallSpeed",
+      "origin": "exported"
+    },
+    "floorLift": {
+      "value": 2,
+      "source": "Pet/PetLogic.swift : PetLogic.floorLift",
+      "origin": "exported"
+    },
+    "throwSpeed": {
+      "value": 225,
+      "source": "Pet/PetLogic.swift : PetLogic.throwSpeed (release speed from which a release is a throw)",
+      "origin": "exported"
+    },
+    "rocketSpeed": {
+      "value": 1150,
+      "source": "Pet/PetLogic.swift : PetLogic.rocketSpeed",
+      "origin": "exported"
+    },
+    "maxReleaseSpeed": {
+      "value": 1650,
+      "source": "Pet/PetLogic.swift : PetLogic.maxReleaseSpeed",
+      "origin": "exported"
+    },
+    "velocityWindow": {
+      "value": 0.1,
+      "source": "Pet/PetLogic.swift : PetLogic.velocityWindow (seconds)",
+      "origin": "exported"
+    },
+    "walkRangeEdgeFactor": {
+      "value": 0.2,
+      "source": "Pet/PetLogic.swift : PetLogic.walkRange (literal: edge allowance = 0.2 x panel width)",
+      "origin": "copied"
+    },
+    "activityLevels": {
+      "value": [
+        {
+          "name": "calm",
+          "rawValue": 0,
+          "pauseFactor": 1.8,
+          "sleepFactor": 0.7,
+          "roamingCuts": [0.35,0.6,0.65],
+          "stationaryCuts": [0.3,0.9]
+        },
+        {
+          "name": "normal",
+          "rawValue": 1,
+          "pauseFactor": 1,
+          "sleepFactor": 1,
+          "roamingCuts": [0.55,0.75,0.85],
+          "stationaryCuts": [0.45,0.8]
+        },
+        {
+          "name": "lively",
+          "rawValue": 2,
+          "pauseFactor": 0.55,
+          "sleepFactor": 1.5,
+          "roamingCuts": [0.7,0.82,0.95],
+          "stationaryCuts": [0.4,0.6]
+        }
+      ],
+      "source": "Pet/PetTypes.swift : ActivityLevel (roamingCuts = cumulative walk, look, hop; stationaryCuts = cumulative look, rest)",
+      "origin": "exported"
+    },
+    "idleFrequencies": {
+      "value": [
+        {
+          "name": "off",
+          "rawValue": 0,
+          "interval": null
+        },
+        {
+          "name": "rare",
+          "rawValue": 1,
+          "interval": [90,180]
+        },
+        {
+          "name": "normal",
+          "rawValue": 2,
+          "interval": [40,90]
+        },
+        {
+          "name": "often",
+          "rawValue": 3,
+          "interval": [18,40]
+        }
+      ],
+      "source": "Pet/PetTypes.swift : IdleFrequency.interval (seconds, null = never)",
+      "origin": "exported"
+    }
+  },
+  "petFlightTuning": {
+    "gravity": {
+      "value": 1000,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.gravity (design pt/s^2, multiplied by pet scale)",
+      "origin": "exported"
+    },
+    "airDrag": {
+      "value": 0.08,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.airDrag (1/s)",
+      "origin": "exported"
+    },
+    "spinDrag": {
+      "value": 0.12,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.spinDrag (1/s)",
+      "origin": "exported"
+    },
+    "restitution": {
+      "value": 0.45,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.restitution",
+      "origin": "exported"
+    },
+    "minBounceSpeed": {
+      "value": 55,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.minBounceSpeed",
+      "origin": "exported"
+    },
+    "eventSpeed": {
+      "value": 60,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.eventSpeed",
+      "origin": "exported"
+    },
+    "floorDecel": {
+      "value": 260,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.floorDecel",
+      "origin": "exported"
+    },
+    "floorExp": {
+      "value": 0.7,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.floorExp",
+      "origin": "exported"
+    },
+    "stickSpeed": {
+      "value": 325,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.stickSpeed",
+      "origin": "exported"
+    },
+    "wallStickHold": {
+      "value": 0.4,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.wallStickHold",
+      "origin": "exported"
+    },
+    "wallStickMax": {
+      "value": 1.25,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.wallStickMax",
+      "origin": "exported"
+    },
+    "wallSlideGravity": {
+      "value": 0.3,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.wallSlideGravity",
+      "origin": "exported"
+    },
+    "ceilingStick": {
+      "value": 0.7,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.ceilingStick",
+      "origin": "exported"
+    },
+    "bodyRadius": {
+      "value": 38,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.bodyRadius",
+      "origin": "exported"
+    },
+    "restVy": {
+      "value": 22,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.restVy",
+      "origin": "exported"
+    },
+    "restVx": {
+      "value": 20,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.restVx",
+      "origin": "exported"
+    },
+    "restSurface": {
+      "value": 30,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.restSurface",
+      "origin": "exported"
+    },
+    "hardTimeCap": {
+      "value": 12,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.hardTimeCap",
+      "origin": "exported"
+    },
+    "maxStep": {
+      "value": 0.00833333333,
+      "source": "Pet/PetFlight.swift : PetFlight.Tuning.maxStep (internal sub-step, seconds)",
+      "origin": "exported"
+    },
+    "launchSpinDivisor": {
+      "value": 130,
+      "source": "Pet/PetFlight.swift : PetFlight.launchSpin (literals: vx / (130 x scale), clamped to +-12)",
+      "origin": "copied"
+    },
+    "launchSpinLimit": {
+      "value": 12,
+      "source": "Pet/PetFlight.swift : PetFlight.launchSpin",
+      "origin": "copied"
+    }
+  },
+  "sitCarryAndAnimator": {
+    "sitDownDuration": {
+      "value": 0.8,
+      "source": "Brain/SitCarry.swift : SitMotion.downDuration",
+      "origin": "exported"
+    },
+    "sitUpDuration": {
+      "value": 0.6,
+      "source": "Brain/SitCarry.swift : SitMotion.upDuration",
+      "origin": "exported"
+    },
+    "sitBusyDepth": {
+      "value": 0.45,
+      "source": "Brain/SitCarry.swift : SitMotion.busyDepth",
+      "origin": "exported"
+    },
+    "sitReduceMotionDuration": {
+      "value": 0.35,
+      "source": "Brain/SitCarry.swift : SitMotion.update (literal 1 / 0.35 rate with reduceMotion)",
+      "origin": "copied"
+    },
+    "carryOmega": {
+      "value": 6,
+      "source": "Brain/SitCarry.swift : CarryPendulum.omega (rad/s)",
+      "origin": "exported"
+    },
+    "carryZeta": {
+      "value": 0.28,
+      "source": "Brain/SitCarry.swift : CarryPendulum.zeta",
+      "origin": "exported"
+    },
+    "carryVelScale": {
+      "value": 700,
+      "source": "Brain/SitCarry.swift : CarryPendulum.velScale (pt/s)",
+      "origin": "exported"
+    },
+    "carryMaxTilt": {
+      "value": 0.32,
+      "source": "Brain/SitCarry.swift : CarryPendulum.maxTilt (rad)",
+      "origin": "exported"
+    },
+    "carryIdleSway": {
+      "value": 0.035,
+      "source": "Brain/SitCarry.swift : CarryPendulum.idleSway (rad)",
+      "origin": "exported"
+    },
+    "blinkDuration": {
+      "value": 0.14,
+      "source": "Brain/BrainMath.swift : BlinkScheduler.duration",
+      "origin": "exported"
+    },
+    "reactionFadeSeconds": {
+      "value": 0.12,
+      "source": "Brain/Reactions/ReactionCore.swift : ReactionPlayer.fade (private)",
+      "origin": "copied"
+    },
+    "animatorCrossfadeSeconds": {
+      "value": 0.35,
+      "source": "Render/PenguinPoses.swift : CROSSFADE_SECONDS (private)",
+      "origin": "copied"
+    },
+    "animatorBlinkSeconds": {
+      "value": 0.14,
+      "source": "Render/PenguinPoses.swift : BLINK_SECONDS (private)",
+      "origin": "copied"
+    },
+    "animatorSeed": {
+      "value": 20261012,
+      "source": "Render/PenguinPoses.swift : makePenguinSeededRNG(seed:) default",
+      "origin": "exported"
+    },
+    "flipperRest": {
+      "value": 0.6,
+      "source": "Render/PenguinPoses.swift : penguinFlipperRest",
+      "origin": "exported"
+    }
+  },
+  "sounds": {
+    "sampleRate": {
+      "value": 44100,
+      "source": "Sound/SoundSynth.swift : SoundSynth.sampleRate",
+      "origin": "exported"
+    },
+    "peakLevel": {
+      "value": 0.850000024,
+      "source": "Sound/SoundSynth.swift : SoundSynth.peakLevel",
+      "origin": "exported"
+    },
+    "ids": {
+      "value": [
+        {
+          "id": "chirp",
+          "category": "pet",
+          "cooldown": 1.2,
+          "baseGain": 0.8
+        },
+        {
+          "id": "chime",
+          "category": "agent",
+          "cooldown": 3,
+          "baseGain": 0.75
+        },
+        {
+          "id": "attention",
+          "category": "agent",
+          "cooldown": 3,
+          "baseGain": 0.7
+        },
+        {
+          "id": "blip",
+          "category": "agent",
+          "cooldown": 2,
+          "baseGain": 0.7
+        },
+        {
+          "id": "whoosh",
+          "category": "effects",
+          "cooldown": 0.8,
+          "baseGain": 0.6
+        },
+        {
+          "id": "thud",
+          "category": "effects",
+          "cooldown": 0.22,
+          "baseGain": 0.9
+        },
+        {
+          "id": "pop",
+          "category": "pet",
+          "cooldown": 1.5,
+          "baseGain": 0.75
+        },
+        {
+          "id": "step",
+          "category": "pet",
+          "cooldown": 0.18,
+          "baseGain": 0.35
+        }
+      ],
+      "source": "Sound/SoundLogic.swift : SoundID (cooldown seconds, baseGain before master volume)",
+      "origin": "exported"
+    },
+    "suppressedAfter": {
+      "value": {
+        "attention": [
+          {
+            "suppresses": "blip",
+            "seconds": 1.5
+          }
+        ],
+        "blip": [
+          {
+            "suppresses": "attention",
+            "seconds": 2
+          },
+          {
+            "suppresses": "blip",
+            "seconds": 2
+          }
+        ],
+        "pop": [
+          {
+            "suppresses": "chime",
+            "seconds": 2.5
+          }
+        ]
+      },
+      "source": "Sound/SoundLogic.swift : SoundID.suppressedAfter",
+      "origin": "exported"
+    },
+    "landingMinSpeed": {
+      "value": 150,
+      "source": "Sound/SoundLogic.swift : SoundMap.landingMinSpeed",
+      "origin": "exported"
+    },
+    "bounceMinSpeed": {
+      "value": 120,
+      "source": "Sound/SoundLogic.swift : SoundMap.bounceMinSpeed",
+      "origin": "exported"
+    },
+    "defaultVolume": {
+      "value": 0.35,
+      "source": "Sound/SoundLogic.swift : SoundPrefs.defaultVolume",
+      "origin": "exported"
+    },
+    "quietHoursDefault": {
+      "value": [1320,420],
+      "source": "Sound/SoundLogic.swift : QuietHours (start, end minute of day; may wrap midnight)",
+      "origin": "exported"
+    },
+    "warmPolicy": {
+      "value": {
+        "idleTimeout": 90,
+        "retryBackoff": 5,
+        "startLead": 0.025,
+        "freshWindow": 1,
+        "previewHold": 4
+      },
+      "source": "Sound/SoundLogic.swift : SoundWarmPolicy (mostly Mac audio-engine policy; a WASAPI port may ignore it)",
+      "origin": "exported"
+    }
+  },
+  "update": {
+    "maxManifestBytes": {
+      "value": 262144,
+      "source": "Update/UpdateLogic.swift : UpdateManifest.maxManifestBytes",
+      "origin": "exported"
+    },
+    "maxZipBytes": {
+      "value": 629145600,
+      "source": "Update/UpdateLogic.swift : UpdateManifest.maxZipBytes",
+      "origin": "exported"
+    },
+    "maxNotesChars": {
+      "value": 20000,
+      "source": "Update/UpdateLogic.swift : UpdateManifest.maxNotesChars",
+      "origin": "exported"
+    },
+    "checkIntervalSeconds": {
+      "value": 86400,
+      "source": "Update/UpdateLogic.swift : UpdatePolicy.interval",
+      "origin": "exported"
+    },
+    "minGapSeconds": {
+      "value": 21600,
+      "source": "Update/UpdateLogic.swift : UpdatePolicy.minGap",
+      "origin": "exported"
+    },
+    "manualDebounceSeconds": {
+      "value": 10,
+      "source": "Update/UpdateLogic.swift : UpdatePolicy.manualDebounce",
+      "origin": "exported"
+    },
+    "canonicalMessageFormat": {
+      "value": "pengu-update|<version>|<build>|<sha256>|<size>",
+      "source": "Update/UpdateLogic.swift : UpdateSigning.canonicalMessage (UTF-8 bytes that are signed with Ed25519)",
+      "origin": "exported"
+    },
+    "signatureBytes": {
+      "value": 64,
+      "source": "Update/UpdateLogic.swift : UpdateManifest.parse (base64 Ed25519 signature must decode to 64 bytes)",
+      "origin": "copied"
+    },
+    "publicKeyBytes": {
+      "value": 32,
+      "source": "Update/UpdateLogic.swift : UpdateSigning.publicKey (base64 raw key, 32 bytes)",
+      "origin": "copied"
+    }
+  },
+  "agentHooks": {
+    "serverPermission": {
+      "value": 114,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.serverPermission (seconds; server gives up first)",
+      "origin": "exported"
+    },
+    "helperPermission": {
+      "value": 115,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.helperPermission",
+      "origin": "exported"
+    },
+    "agentPermission": {
+      "value": 120,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.agentPermission (Claude + Codex PermissionRequest)",
+      "origin": "exported"
+    },
+    "serverQuestion": {
+      "value": 120,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.serverQuestion",
+      "origin": "exported"
+    },
+    "helperQuestion": {
+      "value": 125,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.helperQuestion",
+      "origin": "exported"
+    },
+    "agentQuestion": {
+      "value": 130,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.agentQuestion",
+      "origin": "exported"
+    },
+    "agyApprovalAgent": {
+      "value": 125,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.agyApprovalAgent",
+      "origin": "exported"
+    },
+    "eventAgent": {
+      "value": 10,
+      "source": "Agents/HookTimeouts.swift : HookTimeouts.eventAgent",
+      "origin": "exported"
+    },
+    "claudeEvents": {
+      "value": [
+        {
+          "event": "SessionStart",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "SessionEnd",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "UserPromptSubmit",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "PreToolUse",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "PostToolUse",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "PostToolUseFailure",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "PermissionRequest",
+          "timeoutSeconds": 120
+        },
+        {
+          "event": "Notification",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "Stop",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "StopFailure",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "SubagentStart",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "SubagentStop",
+          "timeoutSeconds": 10
+        }
+      ],
+      "source": "Agents/HookInstaller.swift : HookInstaller.events",
+      "origin": "exported"
+    },
+    "claudeAskUserQuestionRow": {
+      "value": {
+        "event": "PreToolUse",
+        "matcher": "AskUserQuestion",
+        "commandSuffix": " --ask",
+        "timeoutSeconds": 130
+      },
+      "source": "Agents/HookInstaller.swift : HookInstaller.expectedRows (matcher and ' --ask' suffix are literals there)",
+      "origin": "copied"
+    },
+    "codexEvents": {
+      "value": [
+        {
+          "event": "SessionStart",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "UserPromptSubmit",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "PreToolUse",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "PostToolUse",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "PermissionRequest",
+          "timeoutSeconds": 120
+        },
+        {
+          "event": "Stop",
+          "timeoutSeconds": 10
+        },
+        {
+          "event": "Interrupt",
+          "timeoutSeconds": 2
+        },
+        {
+          "event": "SessionEnd",
+          "timeoutSeconds": 2
+        }
+      ],
+      "source": "Agents/Codex/CodexHooksFile.swift : CodexHooksFile.events",
+      "origin": "exported"
+    },
+    "antigravityEventShapes": {
+      "value": {
+        "PostInvocation": "flat",
+        "PostToolUse": "grouped",
+        "PreInvocation": "flat",
+        "PreToolUse": "grouped",
+        "SessionStart": "flat",
+        "Stop": "flat"
+      },
+      "source": "Agents/Antigravity/AntigravityHooksFile.swift : AntigravityHooksFile.shapes (flat | grouped)",
+      "origin": "exported"
+    },
+    "antigravityPreToolUseApprovalGated": {
+      "value": ["edit_file","multi_replace_file_content","replace_file_content","run_command","write_file","write_to_file"],
+      "source": "PenguHook/main.swift : agyGatedTools (top-level in a separate target, sorted here)",
+      "origin": "copied"
+    },
+    "hookServerMaxMessageBytes": {
+      "value": 1048576,
+      "source": "Agents/HookServer.swift : HookServer.maxMessageBytes (also PenguHook maxInput)",
+      "origin": "copied"
+    },
+    "hookServerMaxConnections": {
+      "value": 32,
+      "source": "Agents/HookServer.swift : HookServer.maxConnections",
+      "origin": "copied"
+    },
+    "hookServerReadTimeoutSeconds": {
+      "value": 5,
+      "source": "Agents/HookServer.swift : HookServer.readTimeout",
+      "origin": "copied"
+    },
+    "helperEventWaitSeconds": {
+      "value": 0.3,
+      "source": "PenguHook/main.swift : eventWait",
+      "origin": "copied"
+    }
+  }
+}

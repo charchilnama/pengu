@@ -1,0 +1,1462 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "tools/specexport (Swift exporter in the Pengu Mac repo) run against the Mac sources under Sources/Pengu; double-precision unless a value says Float; floats printed with 9 significant digits",
+  "tolerance": {
+    "all": "exact: strings, integers and booleans. The C# verifier must accept every signature marked ok and reject the others. Signatures here were made once (CryptoKit signs with randomness, so the exporter pins one signature and verifies it at export time); a C# signer using the same seed will produce a different but valid signature (RFC 8032 Ed25519 is deterministic in C# libraries that follow the RFC), so do not compare signature bytes from signing"
+  },
+  "testOnlyKey": {
+    "WARNING": "TEST ONLY. This key is derived from a public constant seed and is published in this file. It is NOT the Pengu release key and must never be trusted by a shipping build.",
+    "seedHex": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+    "publicKeyBase64": "T9CZzNR9eJPf6ewkQU7LDZtUICMqrTDZHEZb4zy+ZcQ=",
+    "otherPublicKeyBase64": "d3bocLkzVPKgskwj8qNsxOgOIjIYwbl5Jv3QGDlqK5s=",
+    "otherSeedHex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+  },
+  "versionParse": [
+    {
+      "input": "1",
+      "valid": true,
+      "numbers": [1,0,0],
+      "prerelease": [],
+      "text": "1"
+    },
+    {
+      "input": "1.2",
+      "valid": true,
+      "numbers": [1,2,0],
+      "prerelease": [],
+      "text": "1.2"
+    },
+    {
+      "input": "1.2.3",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": [],
+      "text": "1.2.3"
+    },
+    {
+      "input": "01.002.0003",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": [],
+      "text": "01.002.0003"
+    },
+    {
+      "input": "1.2.3-beta.1",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": ["beta","1"],
+      "text": "1.2.3-beta.1"
+    },
+    {
+      "input": "1.2.3-beta.2",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": ["beta","2"],
+      "text": "1.2.3-beta.2"
+    },
+    {
+      "input": "1.2.3-beta.10",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": ["beta","10"],
+      "text": "1.2.3-beta.10"
+    },
+    {
+      "input": "1.2.3-alpha",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": ["alpha"],
+      "text": "1.2.3-alpha"
+    },
+    {
+      "input": "1.2.3-1",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": ["1"],
+      "text": "1.2.3-1"
+    },
+    {
+      "input": "1.2.3-rc.1.5",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": ["rc","1","5"],
+      "text": "1.2.3-rc.1.5"
+    },
+    {
+      "input": "1.2.3-rc.1",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": ["rc","1"],
+      "text": "1.2.3-rc.1"
+    },
+    {
+      "input": "0.1.0",
+      "valid": true,
+      "numbers": [0,1,0],
+      "prerelease": [],
+      "text": "0.1.0"
+    },
+    {
+      "input": "0.1.1",
+      "valid": true,
+      "numbers": [0,1,1],
+      "prerelease": [],
+      "text": "0.1.1"
+    },
+    {
+      "input": "10.0.0",
+      "valid": true,
+      "numbers": [10,0,0],
+      "prerelease": [],
+      "text": "10.0.0"
+    },
+    {
+      "input": "2.0",
+      "valid": true,
+      "numbers": [2,0,0],
+      "prerelease": [],
+      "text": "2.0"
+    },
+    {
+      "input": " 1.2.3 ",
+      "valid": true,
+      "numbers": [1,2,3],
+      "prerelease": [],
+      "text": "1.2.3"
+    },
+    {
+      "input": "",
+      "valid": false
+    },
+    {
+      "input": "1.2.3.4",
+      "valid": false
+    },
+    {
+      "input": "1..2",
+      "valid": false
+    },
+    {
+      "input": "a.b.c",
+      "valid": false
+    },
+    {
+      "input": "1.2.x",
+      "valid": false
+    },
+    {
+      "input": "1.2.3-",
+      "valid": false
+    },
+    {
+      "input": "1.2.3-b$d",
+      "valid": false
+    },
+    {
+      "input": "1.2.3-beta..1",
+      "valid": false
+    },
+    {
+      "input": "-1.0.0",
+      "valid": false
+    },
+    {
+      "input": "1234567890",
+      "valid": false
+    },
+    {
+      "input": "123456789",
+      "valid": true,
+      "numbers": [123456789,0,0],
+      "prerelease": [],
+      "text": "123456789"
+    },
+    {
+      "input": "1.2.3-é",
+      "valid": false
+    },
+    {
+      "input": "11111111111111111111111111111111111111111111111111111111111111111",
+      "valid": false
+    },
+    {
+      "input": "1.0.0-0",
+      "valid": true,
+      "numbers": [1,0,0],
+      "prerelease": ["0"],
+      "text": "1.0.0-0"
+    },
+    {
+      "input": "1.0.0-0.0",
+      "valid": true,
+      "numbers": [1,0,0],
+      "prerelease": ["0","0"],
+      "text": "1.0.0-0.0"
+    }
+  ],
+  "versionCompareColumns": ["a","b","sign(a-b)"],
+  "versionCompare": [
+    ["1","1",0],
+    ["1","1.2",-1],
+    ["1","1.2.3",-1],
+    ["1","01.002.0003",-1],
+    ["1","1.2.3-beta.1",-1],
+    ["1","1.2.3-beta.2",-1],
+    ["1","1.2.3-beta.10",-1],
+    ["1","1.2.3-alpha",-1],
+    ["1","1.2.3-1",-1],
+    ["1","1.2.3-rc.1.5",-1],
+    ["1","1.2.3-rc.1",-1],
+    ["1","0.1.0",1],
+    ["1","0.1.1",1],
+    ["1","10.0.0",-1],
+    ["1","2.0",-1],
+    ["1"," 1.2.3 ",-1],
+    ["1","123456789",-1],
+    ["1","1.0.0-0",1],
+    ["1","1.0.0-0.0",1],
+    ["1.2","1",1],
+    ["1.2","1.2",0],
+    ["1.2","1.2.3",-1],
+    ["1.2","01.002.0003",-1],
+    ["1.2","1.2.3-beta.1",-1],
+    ["1.2","1.2.3-beta.2",-1],
+    ["1.2","1.2.3-beta.10",-1],
+    ["1.2","1.2.3-alpha",-1],
+    ["1.2","1.2.3-1",-1],
+    ["1.2","1.2.3-rc.1.5",-1],
+    ["1.2","1.2.3-rc.1",-1],
+    ["1.2","0.1.0",1],
+    ["1.2","0.1.1",1],
+    ["1.2","10.0.0",-1],
+    ["1.2","2.0",-1],
+    ["1.2"," 1.2.3 ",-1],
+    ["1.2","123456789",-1],
+    ["1.2","1.0.0-0",1],
+    ["1.2","1.0.0-0.0",1],
+    ["1.2.3","1",1],
+    ["1.2.3","1.2",1],
+    ["1.2.3","1.2.3",0],
+    ["1.2.3","01.002.0003",0],
+    ["1.2.3","1.2.3-beta.1",1],
+    ["1.2.3","1.2.3-beta.2",1],
+    ["1.2.3","1.2.3-beta.10",1],
+    ["1.2.3","1.2.3-alpha",1],
+    ["1.2.3","1.2.3-1",1],
+    ["1.2.3","1.2.3-rc.1.5",1],
+    ["1.2.3","1.2.3-rc.1",1],
+    ["1.2.3","0.1.0",1],
+    ["1.2.3","0.1.1",1],
+    ["1.2.3","10.0.0",-1],
+    ["1.2.3","2.0",-1],
+    ["1.2.3"," 1.2.3 ",0],
+    ["1.2.3","123456789",-1],
+    ["1.2.3","1.0.0-0",1],
+    ["1.2.3","1.0.0-0.0",1],
+    ["01.002.0003","1",1],
+    ["01.002.0003","1.2",1],
+    ["01.002.0003","1.2.3",0],
+    ["01.002.0003","01.002.0003",0],
+    ["01.002.0003","1.2.3-beta.1",1],
+    ["01.002.0003","1.2.3-beta.2",1],
+    ["01.002.0003","1.2.3-beta.10",1],
+    ["01.002.0003","1.2.3-alpha",1],
+    ["01.002.0003","1.2.3-1",1],
+    ["01.002.0003","1.2.3-rc.1.5",1],
+    ["01.002.0003","1.2.3-rc.1",1],
+    ["01.002.0003","0.1.0",1],
+    ["01.002.0003","0.1.1",1],
+    ["01.002.0003","10.0.0",-1],
+    ["01.002.0003","2.0",-1],
+    ["01.002.0003"," 1.2.3 ",0],
+    ["01.002.0003","123456789",-1],
+    ["01.002.0003","1.0.0-0",1],
+    ["01.002.0003","1.0.0-0.0",1],
+    ["1.2.3-beta.1","1",1],
+    ["1.2.3-beta.1","1.2",1],
+    ["1.2.3-beta.1","1.2.3",-1],
+    ["1.2.3-beta.1","01.002.0003",-1],
+    ["1.2.3-beta.1","1.2.3-beta.1",0],
+    ["1.2.3-beta.1","1.2.3-beta.2",-1],
+    ["1.2.3-beta.1","1.2.3-beta.10",-1],
+    ["1.2.3-beta.1","1.2.3-alpha",1],
+    ["1.2.3-beta.1","1.2.3-1",1],
+    ["1.2.3-beta.1","1.2.3-rc.1.5",-1],
+    ["1.2.3-beta.1","1.2.3-rc.1",-1],
+    ["1.2.3-beta.1","0.1.0",1],
+    ["1.2.3-beta.1","0.1.1",1],
+    ["1.2.3-beta.1","10.0.0",-1],
+    ["1.2.3-beta.1","2.0",-1],
+    ["1.2.3-beta.1"," 1.2.3 ",-1],
+    ["1.2.3-beta.1","123456789",-1],
+    ["1.2.3-beta.1","1.0.0-0",1],
+    ["1.2.3-beta.1","1.0.0-0.0",1],
+    ["1.2.3-beta.2","1",1],
+    ["1.2.3-beta.2","1.2",1],
+    ["1.2.3-beta.2","1.2.3",-1],
+    ["1.2.3-beta.2","01.002.0003",-1],
+    ["1.2.3-beta.2","1.2.3-beta.1",1],
+    ["1.2.3-beta.2","1.2.3-beta.2",0],
+    ["1.2.3-beta.2","1.2.3-beta.10",-1],
+    ["1.2.3-beta.2","1.2.3-alpha",1],
+    ["1.2.3-beta.2","1.2.3-1",1],
+    ["1.2.3-beta.2","1.2.3-rc.1.5",-1],
+    ["1.2.3-beta.2","1.2.3-rc.1",-1],
+    ["1.2.3-beta.2","0.1.0",1],
+    ["1.2.3-beta.2","0.1.1",1],
+    ["1.2.3-beta.2","10.0.0",-1],
+    ["1.2.3-beta.2","2.0",-1],
+    ["1.2.3-beta.2"," 1.2.3 ",-1],
+    ["1.2.3-beta.2","123456789",-1],
+    ["1.2.3-beta.2","1.0.0-0",1],
+    ["1.2.3-beta.2","1.0.0-0.0",1],
+    ["1.2.3-beta.10","1",1],
+    ["1.2.3-beta.10","1.2",1],
+    ["1.2.3-beta.10","1.2.3",-1],
+    ["1.2.3-beta.10","01.002.0003",-1],
+    ["1.2.3-beta.10","1.2.3-beta.1",1],
+    ["1.2.3-beta.10","1.2.3-beta.2",1],
+    ["1.2.3-beta.10","1.2.3-beta.10",0],
+    ["1.2.3-beta.10","1.2.3-alpha",1],
+    ["1.2.3-beta.10","1.2.3-1",1],
+    ["1.2.3-beta.10","1.2.3-rc.1.5",-1],
+    ["1.2.3-beta.10","1.2.3-rc.1",-1],
+    ["1.2.3-beta.10","0.1.0",1],
+    ["1.2.3-beta.10","0.1.1",1],
+    ["1.2.3-beta.10","10.0.0",-1],
+    ["1.2.3-beta.10","2.0",-1],
+    ["1.2.3-beta.10"," 1.2.3 ",-1],
+    ["1.2.3-beta.10","123456789",-1],
+    ["1.2.3-beta.10","1.0.0-0",1],
+    ["1.2.3-beta.10","1.0.0-0.0",1],
+    ["1.2.3-alpha","1",1],
+    ["1.2.3-alpha","1.2",1],
+    ["1.2.3-alpha","1.2.3",-1],
+    ["1.2.3-alpha","01.002.0003",-1],
+    ["1.2.3-alpha","1.2.3-beta.1",-1],
+    ["1.2.3-alpha","1.2.3-beta.2",-1],
+    ["1.2.3-alpha","1.2.3-beta.10",-1],
+    ["1.2.3-alpha","1.2.3-alpha",0],
+    ["1.2.3-alpha","1.2.3-1",1],
+    ["1.2.3-alpha","1.2.3-rc.1.5",-1],
+    ["1.2.3-alpha","1.2.3-rc.1",-1],
+    ["1.2.3-alpha","0.1.0",1],
+    ["1.2.3-alpha","0.1.1",1],
+    ["1.2.3-alpha","10.0.0",-1],
+    ["1.2.3-alpha","2.0",-1],
+    ["1.2.3-alpha"," 1.2.3 ",-1],
+    ["1.2.3-alpha","123456789",-1],
+    ["1.2.3-alpha","1.0.0-0",1],
+    ["1.2.3-alpha","1.0.0-0.0",1],
+    ["1.2.3-1","1",1],
+    ["1.2.3-1","1.2",1],
+    ["1.2.3-1","1.2.3",-1],
+    ["1.2.3-1","01.002.0003",-1],
+    ["1.2.3-1","1.2.3-beta.1",-1],
+    ["1.2.3-1","1.2.3-beta.2",-1],
+    ["1.2.3-1","1.2.3-beta.10",-1],
+    ["1.2.3-1","1.2.3-alpha",-1],
+    ["1.2.3-1","1.2.3-1",0],
+    ["1.2.3-1","1.2.3-rc.1.5",-1],
+    ["1.2.3-1","1.2.3-rc.1",-1],
+    ["1.2.3-1","0.1.0",1],
+    ["1.2.3-1","0.1.1",1],
+    ["1.2.3-1","10.0.0",-1],
+    ["1.2.3-1","2.0",-1],
+    ["1.2.3-1"," 1.2.3 ",-1],
+    ["1.2.3-1","123456789",-1],
+    ["1.2.3-1","1.0.0-0",1],
+    ["1.2.3-1","1.0.0-0.0",1],
+    ["1.2.3-rc.1.5","1",1],
+    ["1.2.3-rc.1.5","1.2",1],
+    ["1.2.3-rc.1.5","1.2.3",-1],
+    ["1.2.3-rc.1.5","01.002.0003",-1],
+    ["1.2.3-rc.1.5","1.2.3-beta.1",1],
+    ["1.2.3-rc.1.5","1.2.3-beta.2",1],
+    ["1.2.3-rc.1.5","1.2.3-beta.10",1],
+    ["1.2.3-rc.1.5","1.2.3-alpha",1],
+    ["1.2.3-rc.1.5","1.2.3-1",1],
+    ["1.2.3-rc.1.5","1.2.3-rc.1.5",0],
+    ["1.2.3-rc.1.5","1.2.3-rc.1",1],
+    ["1.2.3-rc.1.5","0.1.0",1],
+    ["1.2.3-rc.1.5","0.1.1",1],
+    ["1.2.3-rc.1.5","10.0.0",-1],
+    ["1.2.3-rc.1.5","2.0",-1],
+    ["1.2.3-rc.1.5"," 1.2.3 ",-1],
+    ["1.2.3-rc.1.5","123456789",-1],
+    ["1.2.3-rc.1.5","1.0.0-0",1],
+    ["1.2.3-rc.1.5","1.0.0-0.0",1],
+    ["1.2.3-rc.1","1",1],
+    ["1.2.3-rc.1","1.2",1],
+    ["1.2.3-rc.1","1.2.3",-1],
+    ["1.2.3-rc.1","01.002.0003",-1],
+    ["1.2.3-rc.1","1.2.3-beta.1",1],
+    ["1.2.3-rc.1","1.2.3-beta.2",1],
+    ["1.2.3-rc.1","1.2.3-beta.10",1],
+    ["1.2.3-rc.1","1.2.3-alpha",1],
+    ["1.2.3-rc.1","1.2.3-1",1],
+    ["1.2.3-rc.1","1.2.3-rc.1.5",-1],
+    ["1.2.3-rc.1","1.2.3-rc.1",0],
+    ["1.2.3-rc.1","0.1.0",1],
+    ["1.2.3-rc.1","0.1.1",1],
+    ["1.2.3-rc.1","10.0.0",-1],
+    ["1.2.3-rc.1","2.0",-1],
+    ["1.2.3-rc.1"," 1.2.3 ",-1],
+    ["1.2.3-rc.1","123456789",-1],
+    ["1.2.3-rc.1","1.0.0-0",1],
+    ["1.2.3-rc.1","1.0.0-0.0",1],
+    ["0.1.0","1",-1],
+    ["0.1.0","1.2",-1],
+    ["0.1.0","1.2.3",-1],
+    ["0.1.0","01.002.0003",-1],
+    ["0.1.0","1.2.3-beta.1",-1],
+    ["0.1.0","1.2.3-beta.2",-1],
+    ["0.1.0","1.2.3-beta.10",-1],
+    ["0.1.0","1.2.3-alpha",-1],
+    ["0.1.0","1.2.3-1",-1],
+    ["0.1.0","1.2.3-rc.1.5",-1],
+    ["0.1.0","1.2.3-rc.1",-1],
+    ["0.1.0","0.1.0",0],
+    ["0.1.0","0.1.1",-1],
+    ["0.1.0","10.0.0",-1],
+    ["0.1.0","2.0",-1],
+    ["0.1.0"," 1.2.3 ",-1],
+    ["0.1.0","123456789",-1],
+    ["0.1.0","1.0.0-0",-1],
+    ["0.1.0","1.0.0-0.0",-1],
+    ["0.1.1","1",-1],
+    ["0.1.1","1.2",-1],
+    ["0.1.1","1.2.3",-1],
+    ["0.1.1","01.002.0003",-1],
+    ["0.1.1","1.2.3-beta.1",-1],
+    ["0.1.1","1.2.3-beta.2",-1],
+    ["0.1.1","1.2.3-beta.10",-1],
+    ["0.1.1","1.2.3-alpha",-1],
+    ["0.1.1","1.2.3-1",-1],
+    ["0.1.1","1.2.3-rc.1.5",-1],
+    ["0.1.1","1.2.3-rc.1",-1],
+    ["0.1.1","0.1.0",1],
+    ["0.1.1","0.1.1",0],
+    ["0.1.1","10.0.0",-1],
+    ["0.1.1","2.0",-1],
+    ["0.1.1"," 1.2.3 ",-1],
+    ["0.1.1","123456789",-1],
+    ["0.1.1","1.0.0-0",-1],
+    ["0.1.1","1.0.0-0.0",-1],
+    ["10.0.0","1",1],
+    ["10.0.0","1.2",1],
+    ["10.0.0","1.2.3",1],
+    ["10.0.0","01.002.0003",1],
+    ["10.0.0","1.2.3-beta.1",1],
+    ["10.0.0","1.2.3-beta.2",1],
+    ["10.0.0","1.2.3-beta.10",1],
+    ["10.0.0","1.2.3-alpha",1],
+    ["10.0.0","1.2.3-1",1],
+    ["10.0.0","1.2.3-rc.1.5",1],
+    ["10.0.0","1.2.3-rc.1",1],
+    ["10.0.0","0.1.0",1],
+    ["10.0.0","0.1.1",1],
+    ["10.0.0","10.0.0",0],
+    ["10.0.0","2.0",1],
+    ["10.0.0"," 1.2.3 ",1],
+    ["10.0.0","123456789",-1],
+    ["10.0.0","1.0.0-0",1],
+    ["10.0.0","1.0.0-0.0",1],
+    ["2.0","1",1],
+    ["2.0","1.2",1],
+    ["2.0","1.2.3",1],
+    ["2.0","01.002.0003",1],
+    ["2.0","1.2.3-beta.1",1],
+    ["2.0","1.2.3-beta.2",1],
+    ["2.0","1.2.3-beta.10",1],
+    ["2.0","1.2.3-alpha",1],
+    ["2.0","1.2.3-1",1],
+    ["2.0","1.2.3-rc.1.5",1],
+    ["2.0","1.2.3-rc.1",1],
+    ["2.0","0.1.0",1],
+    ["2.0","0.1.1",1],
+    ["2.0","10.0.0",-1],
+    ["2.0","2.0",0],
+    ["2.0"," 1.2.3 ",1],
+    ["2.0","123456789",-1],
+    ["2.0","1.0.0-0",1],
+    ["2.0","1.0.0-0.0",1],
+    [" 1.2.3 ","1",1],
+    [" 1.2.3 ","1.2",1],
+    [" 1.2.3 ","1.2.3",0],
+    [" 1.2.3 ","01.002.0003",0],
+    [" 1.2.3 ","1.2.3-beta.1",1],
+    [" 1.2.3 ","1.2.3-beta.2",1],
+    [" 1.2.3 ","1.2.3-beta.10",1],
+    [" 1.2.3 ","1.2.3-alpha",1],
+    [" 1.2.3 ","1.2.3-1",1],
+    [" 1.2.3 ","1.2.3-rc.1.5",1],
+    [" 1.2.3 ","1.2.3-rc.1",1],
+    [" 1.2.3 ","0.1.0",1],
+    [" 1.2.3 ","0.1.1",1],
+    [" 1.2.3 ","10.0.0",-1],
+    [" 1.2.3 ","2.0",-1],
+    [" 1.2.3 "," 1.2.3 ",0],
+    [" 1.2.3 ","123456789",-1],
+    [" 1.2.3 ","1.0.0-0",1],
+    [" 1.2.3 ","1.0.0-0.0",1],
+    ["123456789","1",1],
+    ["123456789","1.2",1],
+    ["123456789","1.2.3",1],
+    ["123456789","01.002.0003",1],
+    ["123456789","1.2.3-beta.1",1],
+    ["123456789","1.2.3-beta.2",1],
+    ["123456789","1.2.3-beta.10",1],
+    ["123456789","1.2.3-alpha",1],
+    ["123456789","1.2.3-1",1],
+    ["123456789","1.2.3-rc.1.5",1],
+    ["123456789","1.2.3-rc.1",1],
+    ["123456789","0.1.0",1],
+    ["123456789","0.1.1",1],
+    ["123456789","10.0.0",1],
+    ["123456789","2.0",1],
+    ["123456789"," 1.2.3 ",1],
+    ["123456789","123456789",0],
+    ["123456789","1.0.0-0",1],
+    ["123456789","1.0.0-0.0",1],
+    ["1.0.0-0","1",-1],
+    ["1.0.0-0","1.2",-1],
+    ["1.0.0-0","1.2.3",-1],
+    ["1.0.0-0","01.002.0003",-1],
+    ["1.0.0-0","1.2.3-beta.1",-1],
+    ["1.0.0-0","1.2.3-beta.2",-1],
+    ["1.0.0-0","1.2.3-beta.10",-1],
+    ["1.0.0-0","1.2.3-alpha",-1],
+    ["1.0.0-0","1.2.3-1",-1],
+    ["1.0.0-0","1.2.3-rc.1.5",-1],
+    ["1.0.0-0","1.2.3-rc.1",-1],
+    ["1.0.0-0","0.1.0",1],
+    ["1.0.0-0","0.1.1",1],
+    ["1.0.0-0","10.0.0",-1],
+    ["1.0.0-0","2.0",-1],
+    ["1.0.0-0"," 1.2.3 ",-1],
+    ["1.0.0-0","123456789",-1],
+    ["1.0.0-0","1.0.0-0",0],
+    ["1.0.0-0","1.0.0-0.0",-1],
+    ["1.0.0-0.0","1",-1],
+    ["1.0.0-0.0","1.2",-1],
+    ["1.0.0-0.0","1.2.3",-1],
+    ["1.0.0-0.0","01.002.0003",-1],
+    ["1.0.0-0.0","1.2.3-beta.1",-1],
+    ["1.0.0-0.0","1.2.3-beta.2",-1],
+    ["1.0.0-0.0","1.2.3-beta.10",-1],
+    ["1.0.0-0.0","1.2.3-alpha",-1],
+    ["1.0.0-0.0","1.2.3-1",-1],
+    ["1.0.0-0.0","1.2.3-rc.1.5",-1],
+    ["1.0.0-0.0","1.2.3-rc.1",-1],
+    ["1.0.0-0.0","0.1.0",1],
+    ["1.0.0-0.0","0.1.1",1],
+    ["1.0.0-0.0","10.0.0",-1],
+    ["1.0.0-0.0","2.0",-1],
+    ["1.0.0-0.0"," 1.2.3 ",-1],
+    ["1.0.0-0.0","123456789",-1],
+    ["1.0.0-0.0","1.0.0-0",1],
+    ["1.0.0-0.0","1.0.0-0.0",0]
+  ],
+  "versionCompareWithBuild": {
+    "columns": ["versionA","buildA","versionB","buildB","sign"],
+    "rows": [
+      ["1.0.0",5,"1.0.0",5,0],
+      ["1.0.0",5,"1.0.0",6,-1],
+      ["1.0.1",1,"1.0.0",99,1],
+      ["1.0.0-beta",9,"1.0.0",1,-1],
+      ["2.0",1,"2.0.0",1,0]
+    ]
+  },
+  "zipPayload": {
+    "text": "pengu test zip payload (not a real zip)",
+    "size": 39,
+    "sha256": "4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3",
+    "validSignatureForVersion_1.2.3_build_7": "eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw=="
+  },
+  "manifestMaxBytesCheck": {
+    "bytes": 262145,
+    "result": "manifest is too large"
+  },
+  "manifests": [
+    {
+      "name": "valid",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.3|7|4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3|39",
+      "verifySignatureTestKey": "ok",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "valid_without_optional_fields",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\"}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.3|7|4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3|39",
+      "verifySignatureTestKey": "ok",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "valid_unknown_key_ignored",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\", \"extra\": 1}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.3|7|4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3|39",
+      "verifySignatureTestKey": "ok",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "tampered_version_signature_mismatch",
+      "text": "{\"version\": \"1.2.4\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.4|7|4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3|39",
+      "verifySignatureTestKey": "the update signature does not match",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "tampered_build_signature_mismatch",
+      "text": "{\"version\": \"1.2.3\", \"build\": 8, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.3|8|4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3|39",
+      "verifySignatureTestKey": "the update signature does not match",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "tampered_size_signature_mismatch",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 40, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.3|7|4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3|40",
+      "verifySignatureTestKey": "the update signature does not match",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "tampered_sha_signature_mismatch",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.3|7|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|39",
+      "verifySignatureTestKey": "the update signature does not match",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "zero_signature",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "ok",
+      "canonicalMessage": "pengu-update|1.2.3|7|4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3|39",
+      "verifySignatureTestKey": "the update signature does not match",
+      "verifySignatureOtherKey": "the update signature does not match",
+      "verifySignatureBadKey": "the app's update key is missing or malformed"
+    },
+    {
+      "name": "signature_wrong_length",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field signature is invalid"
+    },
+    {
+      "name": "signature_not_base64",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"***not-base64***\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field signature is invalid"
+    },
+    {
+      "name": "http_url",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"http://example.invalid/Pengu.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field url is invalid"
+    },
+    {
+      "name": "file_url",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"file:///tmp/Pengu.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field url is invalid"
+    },
+    {
+      "name": "no_host_url",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field url is invalid"
+    },
+    {
+      "name": "sha_uppercase",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field sha256 is invalid"
+    },
+    {
+      "name": "sha_short",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"abc\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field sha256 is invalid"
+    },
+    {
+      "name": "size_zero",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 0, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field size is invalid"
+    },
+    {
+      "name": "size_too_big",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 629145601, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field size is invalid"
+    },
+    {
+      "name": "size_fractional",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 12.5, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field size is invalid"
+    },
+    {
+      "name": "size_string",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": \"12\", \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field size has the wrong type"
+    },
+    {
+      "name": "build_negative",
+      "text": "{\"version\": \"1.2.3\", \"build\": -1, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field build is invalid"
+    },
+    {
+      "name": "build_huge",
+      "text": "{\"version\": \"1.2.3\", \"build\": 1000000000, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field build is invalid"
+    },
+    {
+      "name": "build_bool",
+      "text": "{\"version\": \"1.2.3\", \"build\": true, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field build has the wrong type"
+    },
+    {
+      "name": "version_invalid",
+      "text": "{\"version\": \"x.y\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field version is invalid"
+    },
+    {
+      "name": "minOS_invalid",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"latest\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field minOS is invalid"
+    },
+    {
+      "name": "notes_too_long",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\", \"published\": \"2026-11-29\"}",
+      "parse": "manifest field notes is invalid"
+    },
+    {
+      "name": "published_too_long",
+      "text": "{\"version\": \"1.2.3\", \"build\": 7, \"minOS\": \"13.0\", \"url\": \"https://example.invalid/Pengu-1.2.3.zip\", \"sha256\": \"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\", \"size\": 39, \"signature\": \"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\", \"notes\": \"Test notes\", \"published\": \"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\"}",
+      "parse": "manifest field published is invalid"
+    },
+    {
+      "name": "missing_signature",
+      "text": "{\"version\":\"1.2.3\",\"build\":7,\"minOS\":\"13.0\",\"url\":\"https://example.invalid/a.zip\",\"sha256\":\"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\",\"size\":39}",
+      "parse": "manifest is missing signature"
+    },
+    {
+      "name": "not_json",
+      "text": "this is not json",
+      "parse": "manifest is not valid JSON"
+    },
+    {
+      "name": "array_not_object",
+      "text": "[1,2,3]",
+      "parse": "manifest is not a JSON object"
+    },
+    {
+      "name": "version_number_not_string",
+      "text": "{\"version\":1.2,\"build\":7,\"minOS\":\"13.0\",\"url\":\"https://example.invalid/a.zip\",\"sha256\":\"4fd5c0ad490817e03002c5d3a1378a7a22f983e1f0feaf2ceb0d94ed3e1669f3\",\"size\":39,\"signature\":\"eybZD3zyeTWgwp2Vhrv+x5PI87HnnQrTPtc3sh7ustgDVC+m7NypteBPUJR/UJK8p+j5iBfep08FjA3dtqLmDw==\"}",
+      "parse": "manifest field version has the wrong type"
+    }
+  ],
+  "fileVerification": {
+    "note": "verifyFile(zip payload bytes) against the 'valid' manifest with the size or sha changed",
+    "cases": [
+      {
+        "name": "match",
+        "result": "ok"
+      },
+      {
+        "name": "size_mismatch",
+        "result": "the downloaded file has the wrong size"
+      },
+      {
+        "name": "hash_mismatch",
+        "result": "the downloaded file does not match its checksum"
+      }
+    ]
+  },
+  "decisions": [
+    {
+      "manifestVersion": "1.0.1",
+      "manifestBuild": 2,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "available"
+    },
+    {
+      "manifestVersion": "1.0.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "upToDate"
+    },
+    {
+      "manifestVersion": "1.0.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.1",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "downgradeRefused"
+    },
+    {
+      "manifestVersion": "1.0.0",
+      "manifestBuild": 2,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "available"
+    },
+    {
+      "manifestVersion": "1.0.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 2,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "downgradeRefused"
+    },
+    {
+      "manifestVersion": "1.1.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "12.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "needsNewerOS(\"13.0\")"
+    },
+    {
+      "manifestVersion": "1.1.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": "1.1.0",
+      "ignoreSkip": false,
+      "decision": "skipped"
+    },
+    {
+      "manifestVersion": "1.1.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": "1.1.0",
+      "ignoreSkip": true,
+      "decision": "available"
+    },
+    {
+      "manifestVersion": "1.1.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": "1.0.5",
+      "ignoreSkip": false,
+      "decision": "available"
+    },
+    {
+      "manifestVersion": "1.1.0-beta.1",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.1.0",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "downgradeRefused"
+    },
+    {
+      "manifestVersion": "1.1.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.1.0-beta.1",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "available"
+    },
+    {
+      "manifestVersion": "1.1.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "garbage",
+      "currentBuild": 1,
+      "osVersion": "14.0",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "invalid"
+    },
+    {
+      "manifestVersion": "1.1.0",
+      "manifestBuild": 1,
+      "manifestMinOS": "13.0",
+      "currentVersion": "1.0.0",
+      "currentBuild": 1,
+      "osVersion": "bad",
+      "skippedVersion": null,
+      "ignoreSkip": false,
+      "decision": "invalid"
+    }
+  ],
+  "policyShouldCheck": [
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": null,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": null,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 0,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 0,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 5,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 5,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 9.99,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 9.99,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 10,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 10,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 3600,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 3600,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 21599,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 21599,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 21600,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 21600,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 86399,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 86399,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 86400,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": 86400,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": -100,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "launch",
+      "secondsSinceLastAttempt": -100,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": null,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": null,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 0,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 0,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 5,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 5,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 9.99,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 9.99,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 10,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 10,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 3600,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 3600,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 21599,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 21599,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 21600,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 21600,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 86399,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 86399,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 86400,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": 86400,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": -100,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "periodic",
+      "secondsSinceLastAttempt": -100,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": null,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": null,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 0,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 0,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 5,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 5,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 9.99,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 9.99,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": false
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 10,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 10,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 3600,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 3600,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 21599,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 21599,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 21600,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 21600,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 86399,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 86399,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 86400,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": 86400,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": -100,
+      "enabled": true,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": -100,
+      "enabled": false,
+      "inFlight": false,
+      "shouldCheck": true
+    },
+    {
+      "trigger": "manual",
+      "secondsSinceLastAttempt": null,
+      "enabled": true,
+      "inFlight": true,
+      "shouldCheck": false
+    }
+  ],
+  "policyNextWake": [
+    {
+      "secondsSinceLastAttempt": null,
+      "nextWake": 60
+    },
+    {
+      "secondsSinceLastAttempt": 0,
+      "nextWake": 3600
+    },
+    {
+      "secondsSinceLastAttempt": 3600,
+      "nextWake": 3600
+    },
+    {
+      "secondsSinceLastAttempt": 82800,
+      "nextWake": 3600
+    },
+    {
+      "secondsSinceLastAttempt": 86370,
+      "nextWake": 60
+    },
+    {
+      "secondsSinceLastAttempt": 108000,
+      "nextWake": 60
+    }
+  ],
+  "lastCheckedText": [
+    {
+      "secondsAgo": null,
+      "text": "Never"
+    },
+    {
+      "secondsAgo": 0,
+      "text": "Just now"
+    },
+    {
+      "secondsAgo": 59,
+      "text": "Just now"
+    },
+    {
+      "secondsAgo": 60,
+      "text": "1 min ago"
+    },
+    {
+      "secondsAgo": 3599,
+      "text": "59 min ago"
+    },
+    {
+      "secondsAgo": 3600,
+      "text": "1 h ago"
+    },
+    {
+      "secondsAgo": 86399,
+      "text": "23 h ago"
+    },
+    {
+      "secondsAgo": 86400,
+      "text": "1 d ago"
+    },
+    {
+      "secondsAgo": 259200,
+      "text": "3 d ago"
+    }
+  ]
+}
