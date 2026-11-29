@@ -70,19 +70,35 @@ internal static partial class FileDrop
     [GeneratedComClass]
     internal sealed partial class DropTarget : IDropTarget
     {
+        // Exceptions would be turned into an HRESULT by the COM wrapper without a trace: log them.
+        static int Guard(string what, Func<int> body)
+        {
+            try { return body(); }
+            catch (Exception e) { Console.Error.WriteLine($"\nfile drop: {what} failed: {e}"); Disarm(); return 0; }
+        }
+
         public int DragEnter(nint dataObject, uint keyState, POINTL pt, ref uint effect)
         {
-            bool files = HasFiles(dataObject);
-            Armed = ChatCard.Enabled && files;
-            effect = Over();
-            Console.WriteLine($"\nfile drop: drag entered (files {(files ? "yes" : "no")}, chat {(ChatCard.Enabled ? "on" : "off")}, over the drop area {(effect == DROPEFFECT_COPY ? "yes" : "no")})");
-            return 0;
+            Console.WriteLine("\nfile drop: drag entered");
+            uint fx = DROPEFFECT_NONE;
+            int hr = Guard("DragEnter", () =>
+            {
+                bool files = HasFiles(dataObject);
+                Armed = ChatCard.Enabled && files;
+                fx = Over();
+                Console.WriteLine($"\nfile drop: files {(files ? "yes" : "no")}, chat {(ChatCard.Enabled ? "on" : "off")}, over the drop area {(fx == DROPEFFECT_COPY ? "yes" : "no")}");
+                return 0;
+            });
+            effect = fx;
+            return hr;
         }
 
         public int DragOver(uint keyState, POINTL pt, ref uint effect)
         {
-            effect = Over();
-            return 0;
+            uint fx = DROPEFFECT_NONE;
+            int hr = Guard("DragOver", () => { fx = Over(); return 0; });
+            effect = fx;
+            return hr;
         }
 
         public int DragLeave()
@@ -94,17 +110,26 @@ internal static partial class FileDrop
 
         public int Drop(nint dataObject, uint keyState, POINTL pt, ref uint effect)
         {
+            Console.WriteLine("\nfile drop: drop");
+            uint fx = DROPEFFECT_NONE;
+            int hr = Guard("Drop", () => { fx = DoDrop(dataObject); return 0; });
+            effect = fx;
+            return hr;
+        }
+
+        static uint DoDrop(nint dataObject)
+        {
             bool ok = Over() == DROPEFFECT_COPY;
             Disarm();
             var paths = ok ? Files(dataObject) : [];
-            effect = paths.Count > 0 ? DROPEFFECT_COPY : DROPEFFECT_NONE;
             if (paths.Count > 0 && ChatCard.Enabled)
             {
                 Console.WriteLine($"\nfile drop: {paths.Count} path(s) added to the chat");
                 ChatCard.AddDroppedPaths(paths);
                 pet?.PlayReaction("love");
             }
-            return 0;
+            else Console.WriteLine($"\nfile drop: nothing added (over the area {(ok ? "yes" : "no")}, {paths.Count} path(s))");
+            return paths.Count > 0 ? DROPEFFECT_COPY : DROPEFFECT_NONE;
         }
     }
 
