@@ -1,15 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Phase 1 pet window: the real penguin in a transparent, topmost, click-through Win32 window (DirectComposition).
-       Becomes Pengu.App/Platform once the WinUI 3 app shell exists (phase 2-3). -->
+  <!-- Pengu for Windows: the pet window (Win32 + DirectComposition, own message loop on the main thread) and the
+       settings panel (WinUI 3, unpackaged, on its own UI thread; D2). Becomes Pengu.App as phases 3+ add cards. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RootNamespace>Pengu.Pet</RootNamespace>
+    <!-- WinUI 3, unpackaged, framework-dependent on the Windows App Runtime (2.6.5 is installed on the dev laptop). -->
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <!-- Program.Main runs the pet loop; WinUI is started on demand on a second thread. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Pinned exact versions (user-approved 2026-11-29). -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="[2.6.5]" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.26100.9457]" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Pengu.Render\Pengu.Render.csproj" />
   </ItemGroup>

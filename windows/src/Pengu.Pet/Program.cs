@@ -18,6 +18,66 @@ internal static class Program
     static int dpi = 96, pxW, pxH;
     static bool layered = true, ignoring, quiet, moveWindow;
     static Host? host;
+    static PetBridge? bridge;
+    static bool appliedTopmost = true;
+
+    /// <summary>The controller (pet thread only; the panel reaches it through <see cref="PetBridge.Post"/>).</summary>
+    internal static PetController? Pet => pet;
+
+    // ---- called on the pet thread (directly, or from panel actions run by the bridge) ----
+
+    internal static void ApplyPrefs(PetPrefs p)
+    {
+        pet!.PrefsChanged(p.Clamped);
+        UpdateShellScale();
+        if (p.AlwaysOnTop != appliedTopmost)
+        {
+            appliedTopmost = p.AlwaysOnTop;
+            SetWindowPos(hwnd, p.AlwaysOnTop ? HWND_TOPMOST : -2 /* HWND_NOTOPMOST */, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        Publish();
+    }
+
+    internal static void SetSleepMinutes(int m) { settings.SleepMinutes = m; settings.Save(); Publish(); }
+    internal static void SetHideOverFullscreen(bool v) { settings.HideOverFullscreen = v; settings.Save(); Publish(); }
+    internal static void SetOpenPanelAtLaunch(bool v) { settings.OpenPanelAtLaunch = v; settings.Save(); Publish(); }
+
+    static void Publish()
+    {
+        if (bridge == null || pet == null) return;
+        bridge.Publish(new PetSnapshot(pet.IsVisible, pet.IsSleeping, pet.RoamingEnabled, PetPrefs.Current, settings.SleepMinutes,
+                                       settings.HideOverFullscreen, settings.OpenPanelAtLaunch));
+    }
+
+    static readonly HashSet<string> ShellProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "SearchApp", "TextInputHost", "ShellHost",
+    };
+    static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
+    {
+        "#32768" /* menus, incl. our own tray menu */, "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow",
+        "TopLevelWindowForOverflowXamlIsland", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "ControlCenterWindow",
+    };
+
+    /// <summary>True when the foreground window is a Windows shell surface (or a menu): Pengu must not cover it.</summary>
+    static bool ShellSurfaceInFront()
+    {
+        nint fg = NativeShell.GetForegroundWindow();
+        if (fg == 0 || fg == hwnd) return false;
+        var sb = new System.Text.StringBuilder(128);
+        if (NativeShell.GetClassNameW(fg, sb, sb.Capacity) > 0 && ShellClasses.Contains(sb.ToString())) return true;
+        NativeShell.GetWindowThreadProcessId(fg, out uint pid);
+        if (pid == Environment.ProcessId) return false;
+        try { using var p = Process.GetProcessById((int)pid); return ShellProcesses.Contains(p.ProcessName); }
+        catch { return false; }
+    }
+
+    static void OpenPanel()
+    {
+        Publish();
+        try { PanelHost.Show(bridge!); }
+        catch (Exception e) { Console.Error.WriteLine($"\nsettings panel failed to open: {e}"); }
+    }
     static WndProc? proc;
     static CompositionSurface? surface;
     static PenguinRenderer? renderer;
@@ -157,6 +217,10 @@ internal static class Program
         tray = new Tray(trayHwnd, Tray.MakeIcon(renderer));
 
         pet.Start();
+        appliedTopmost = settings.Prefs.AlwaysOnTop;
+        bridge = new PetBridge(hwnd, new PetSnapshot(pet.IsVisible, pet.IsSleeping, pet.RoamingEnabled, PetPrefs.Current,
+                                                     settings.SleepMinutes, settings.HideOverFullscreen, settings.OpenPanelAtLaunch));
+        if (settings.OpenPanelAtLaunch || args.Contains("--panel")) OpenPanel();
         if (!quiet)
             Console.WriteLine($"Pengu: {desc}, dpi {dpi}, window {pxW}x{pxH} px, MSAA x{surface.Samples}, settings {Settings.FilePath}. " +
                               "Tray icon: menu (Quit there). Drag / throw the body; click = poke.");
@@ -164,7 +228,7 @@ internal static class Program
         nint timer = CreateWaitableTimerExW(0, null, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
         if (timer == 0) timer = CreateWaitableTimerExW(0, null, 0, TIMER_ALL_ACCESS);
         var handles = new[] { timer };
-        double next = clock.Elapsed.TotalSeconds, lastStats = next, lastFullscreenCheck = 0;
+        double next = clock.Elapsed.TotalSeconds, lastStats = next, lastFullscreenCheck = 0, lastPublish = 0;
         var lastCpu = Process.GetCurrentProcess().TotalProcessorTime;
         bool running = true;
         while (running)
@@ -195,6 +259,19 @@ internal static class Program
                 int n = Math.Max(1, frames);
                 Console.Write($"\rfps {frames,3} | cpu {cpu,5:F1} % of one core | render {renderMs / n,5:F2} ms | tick {tickMs / n,5:F2} (move {moveMs / n,5:F2}) | brain {brainMs / n,5:F2} ms | {state,-9} | dpi {dpi} | {pxW}x{pxH}px   ");
                 frames = 0; renderMs = 0; tickMs = 0; brainMs = 0; moveMs = 0; lastStats = now;
+            }
+            if (now - lastPublish >= 0.5)
+            {
+                lastPublish = now;
+                Publish();
+                // Stay above other always-on-top windows (the Mac's floating level has no Windows equivalent): re-claim
+                // the top of the topmost band twice a second (was every frame before the area window; that cost CPU).
+                // Give way to the Windows shell (taskbar, Start, search, clock / quick settings flyouts, tray menus): like
+                // the Mac, where the floating level stays below system menus. Those surfaces pop up where Pengu stands.
+                if (appliedTopmost && pet.IsVisible && !ShellSurfaceInFront())
+                    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+            }
+            {
             }
             long due = -(long)Math.Max(0, (next - clock.Elapsed.TotalSeconds) * 1e7);
             // While the window catches clicks (cursor over the body), re-check every 8 ms so it turns click-through again
@@ -266,30 +343,14 @@ internal static class Program
 
     static void Run(Tray.Cmd cmd, uint raw)
     {
-        var p = PetPrefs.Current;
         switch (cmd)
         {
-            case Tray.Cmd.ToggleVisible: pet!.SetVisible(!pet.IsVisible); return;
-            case Tray.Cmd.ToggleSleep: if (pet!.IsSleeping) pet.WakeUp(); else pet.SleepNow(); return;
+            case Tray.Cmd.OpenPanel: OpenPanel(); break;
+            case Tray.Cmd.ToggleVisible: pet!.SetVisible(!pet.IsVisible); break;
+            case Tray.Cmd.ToggleSleep: if (pet!.IsSleeping) pet.WakeUp(); else pet.SleepNow(); break;
             case Tray.Cmd.Quit: DestroyWindow(hwnd); return;
-            case Tray.Cmd.Roaming: pet!.RoamingEnabled = !pet.RoamingEnabled; return;
-            case Tray.Cmd.ReduceMotion: pet!.PrefsChanged(p with { ReduceMotion = !p.ReduceMotion }); return;
-            case Tray.Cmd.HideOverFullscreen: settings.HideOverFullscreen = !settings.HideOverFullscreen; settings.Save(); return;
-            case Tray.Cmd.LaunchAtLogin:
-                try { LaunchAtLogin.Set(!LaunchAtLogin.IsEnabled); }
-                catch (Exception e) { Console.Error.WriteLine($"\nlaunch at login: {e.Message}"); }
-                return;
-            case Tray.Cmd.OpenSettingsFile:
-                Directory.CreateDirectory(Settings.Folder);
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Settings.Folder}\"") { UseShellExecute = true });
-                return;
         }
-        if (raw >= (uint)Tray.Cmd.Size + 60 && raw <= (uint)Tray.Cmd.Size + 160)
-        { pet!.PrefsChanged(p with { SizePercent = raw - (uint)Tray.Cmd.Size }); UpdateShellScale(); }
-        else if (raw >= (uint)Tray.Cmd.Activity && raw < (uint)Tray.Cmd.Activity + 3)
-            pet!.PrefsChanged(p with { Activity = (ActivityLevel)(raw - (uint)Tray.Cmd.Activity) });
-        else if (raw >= (uint)Tray.Cmd.IdleReactions && raw < (uint)Tray.Cmd.IdleReactions + 4)
-            pet!.PrefsChanged(p with { IdleReactions = (IdleFrequency)(raw - (uint)Tray.Cmd.IdleReactions) });
+        Publish();
     }
 
     static nint WndProcImpl(nint h, uint msg, nint w, nint l)
@@ -300,7 +361,7 @@ internal static class Program
             {
                 uint ev = (uint)(l.ToInt64() & 0xFFFF);
                 if (ev == 0x7B /* WM_CONTEXTMENU */ || ev == WM_RBUTTONUP) ShowMenuAtCursor();
-                else if (ev == WM_LBUTTONUP && pet != null) pet.SetVisible(!pet.IsVisible);   // click: show / hide
+                else if (ev == WM_LBUTTONUP && pet != null) OpenPanel();   // click: open the panel
                 return 0;
             }
             if (msg == taskbarCreated && tray != null) { tray.Add(); return 0; }
@@ -341,6 +402,9 @@ internal static class Program
                     if (ps.PowerSetting == GUID_CONSOLE_DISPLAY_STATE) pet?.SetScreenOff(ps.Data == 0);
                 }
                 return 1;
+            case PetBridge.WakeMessage:
+                if (bridge?.Drain() == true) Publish();
+                return 0;
             case WM_DESTROY: PostQuitMessage(0); return 0;
         }
         return DefWindowProcW(h, msg, w, l);

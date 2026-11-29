@@ -17,14 +17,7 @@ public sealed class Tray : IDisposable
     nint icon;
     bool added;
 
-    public enum Cmd : uint
-    {
-        ToggleVisible = 1, ToggleSleep = 2, Quit = 999,
-        Size = 100,            // + percent (60..160)
-        Activity = 200,        // + ActivityLevel
-        IdleReactions = 220,   // + IdleFrequency
-        Roaming = 300, ReduceMotion = 310, HideOverFullscreen = 320, LaunchAtLogin = 330, OpenSettingsFile = 340,
-    }
+    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Quit = 999 }
 
     public Tray(nint hwnd, nint icon)
     {
@@ -52,32 +45,12 @@ public sealed class Tray : IDisposable
     /// <summary>Shows the menu at the cursor and returns the chosen command (0 = none).</summary>
     public static uint ShowMenu(nint owner, int x, int y, PetController pet, Settings settings)
     {
-        var p = PetPrefs.Current;
+        // Same order as the Mac status menu (items for later phases are added with them).
         nint menu = CreatePopupMenu();
+        AppendMenuW(menu, MF_STRING, (nuint)Cmd.OpenPanel, "Open Pengu Panel...");
+        AppendMenuW(menu, MF_SEPARATOR, 0, null);
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.ToggleVisible, pet.IsVisible ? "Hide Pengu" : "Show Pengu");
         AppendMenuW(menu, MF_STRING | (pet.IsVisible ? 0 : MF_GRAYED), (nuint)Cmd.ToggleSleep, pet.IsSleeping ? "Wake Pengu" : "Put Pengu to Sleep");
-        AppendMenuW(menu, MF_SEPARATOR, 0, null);
-
-        nint set = CreatePopupMenu();
-        nint size = CreatePopupMenu();
-        foreach (int pct in new[] { 60, 80, 100, 120, 140, 160 })
-            AppendMenuW(size, MF_STRING | (Math.Abs(p.SizePercent - pct) < 0.5 ? MF_CHECKED : 0), (nuint)((uint)Cmd.Size + (uint)pct), $"{pct} %");
-        AppendMenuW(set, MF_POPUP, (nuint)size, "Size");
-        nint act = CreatePopupMenu();
-        foreach (ActivityLevel l in Enum.GetValues<ActivityLevel>())
-            AppendMenuW(act, MF_STRING | (p.Activity == l ? MF_CHECKED : 0), (nuint)((uint)Cmd.Activity + (uint)l), l.Label());
-        AppendMenuW(set, MF_POPUP, (nuint)act, "Activity");
-        nint idle = CreatePopupMenu();
-        foreach (IdleFrequency f in Enum.GetValues<IdleFrequency>())
-            AppendMenuW(idle, MF_STRING | (p.IdleReactions == f ? MF_CHECKED : 0), (nuint)((uint)Cmd.IdleReactions + (uint)f), f.Label());
-        AppendMenuW(set, MF_POPUP, (nuint)idle, "Idle reactions");
-        AppendMenuW(set, MF_STRING | (pet.RoamingEnabled ? MF_CHECKED : 0), (nuint)Cmd.Roaming, "Walk around");
-        AppendMenuW(set, MF_STRING | (p.ReduceMotion ? MF_CHECKED : 0), (nuint)Cmd.ReduceMotion, "Reduce motion");
-        AppendMenuW(set, MF_STRING | (settings.HideOverFullscreen ? MF_CHECKED : 0), (nuint)Cmd.HideOverFullscreen, "Hide over fullscreen apps");
-        AppendMenuW(set, MF_SEPARATOR, 0, null);
-        AppendMenuW(set, MF_STRING | (LaunchAtLogin.IsEnabled ? MF_CHECKED : 0), (nuint)Cmd.LaunchAtLogin, "Launch at login");
-        AppendMenuW(set, MF_STRING, (nuint)Cmd.OpenSettingsFile, "Open settings folder");
-        AppendMenuW(menu, MF_POPUP, (nuint)set, "Settings");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.Quit, "Quit Pengu");
 

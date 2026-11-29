@@ -51,6 +51,8 @@ public sealed class Settings
     public bool Roaming { get; set; } = true;
     /// <summary>D11 (Windows only): hide the pet while a fullscreen app, game or presentation runs.</summary>
     public bool HideOverFullscreen { get; set; } = true;
+    /// <summary>Open the settings panel when Pengu starts (Mac: pengu.openPanelAtLaunch, default off).</summary>
+    public bool OpenPanelAtLaunch { get; set; }
     /// <summary>Minutes of idleness before sleeping (Mac: PenguSettings.currentSleepMinutes, default 5).</summary>
     public int SleepMinutes { get; set; } = 5;
 
