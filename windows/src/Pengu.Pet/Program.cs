@@ -241,6 +241,8 @@ internal static class Program
                                                      settings.SleepMinutes, settings.HideOverFullscreen, settings.OpenPanelAtLaunch));
         agents = new AgentHost(bridge, pet, brain, () => clock.Elapsed.TotalSeconds);
         agents.Start();
+        ChatCard.Init(bridge, settings.Chat, p => bridge.Post(() => { settings.Chat = p; settings.Save(); }));   // PHASE 4
+        FileDrop.Attach(hwnd, pet);   // PHASE 4: drop files on Pengu -> chat box
         if (settings.OpenPanelAtLaunch || args.Contains("--panel")) OpenPanel();
         if (!quiet)
             Console.WriteLine($"Pengu: {desc}, dpi {dpi}, window {pxW}x{pxH} px, MSAA x{surface.Samples}, settings {Settings.FilePath}. " +
@@ -374,6 +376,7 @@ internal static class Program
             case Tray.Cmd.OpenPanel: OpenPanel(); break;
             case Tray.Cmd.ToggleVisible: pet!.SetVisible(!pet.IsVisible); break;
             case Tray.Cmd.ToggleSleep: if (pet!.IsSleeping) pet.WakeUp(); else pet.SleepNow(); break;
+            case Tray.Cmd.Chat: ChatCard.Toggle(); break;   // PHASE 4
             case Tray.Cmd.Quit: DestroyWindow(hwnd); return;
         }
         Publish();

@@ -347,6 +347,7 @@ internal sealed partial class PanelWindow
         refreshers.Add(_ => { bool v = LaunchAtLogin.IsEnabled; if (login.IsOn != v) login.IsOn = v; });
         Add(g, login);
         Toggle(g, "Open this panel when Pengu starts", s => s.OpenPanelAtLaunch, v => bridge.Post(() => Program.SetOpenPanelAtLaunch(v)));
+        BuildChatSection(page);   // PHASE 4 (Panel.Chat.cs; Mac: ChatSettingsSection right after this group)
 
         var fx = Group(page, "Effects", PetPrefs.Section.Effects,
             "Reduce motion switches off the big scenes and the throw and dizzy overlays; a simple squash and landing stay. " +

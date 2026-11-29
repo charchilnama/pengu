@@ -17,7 +17,7 @@ public sealed class Tray : IDisposable
     nint icon;
     bool added;
 
-    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Quit = 999 }
+    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Chat = 4 /* PHASE 4 */, Quit = 999 }
 
     public Tray(nint hwnd, nint icon)
     {
@@ -52,6 +52,7 @@ public sealed class Tray : IDisposable
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.ToggleVisible, pet.IsVisible ? "Hide Pengu" : "Show Pengu");
         AppendMenuW(menu, MF_STRING | (pet.IsVisible ? 0 : MF_GRAYED), (nuint)Cmd.ToggleSleep, pet.IsSleeping ? "Wake Pengu" : "Put Pengu to Sleep");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        if (ChatCard.Enabled) AppendMenuW(menu, MF_STRING, (nuint)Cmd.Chat, "Chat with Pengu...");   // PHASE 4 (Mac: hidden when chat is off)
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.Quit, "Quit Pengu");
 
         SetForegroundWindow(owner);   // required so the menu closes when clicking elsewhere

@@ -345,8 +345,8 @@ public sealed class PetController
 
         var m = new PetMotion { Direction = motion.Direction };
         m.CursorOffset = new VectorD((mouse.X - (x + head.X)) / Sc, (mouse.Y - (y + head.Y)) / Sc);
-        // Stand still while the agent card is open (a card that walks away can't be clicked). PHASE 4: || chat card.
-        bool cardOpen = AgentCard.IsShown;
+        // Stand still while the agent card or the chat card is open (a card that walks away can't be clicked).
+        bool cardOpen = AgentCard.IsShown || ChatCard.IsShown;   // PHASE 4: chat card
         bool still = brain.WantsToStayStill || cardOpen;
         brain.IdleReactionsBlocked = cardOpen;
         double floor = FloorY(scr);
@@ -535,7 +535,27 @@ public sealed class PetController
     {
         var mouse = at ?? host.Mouse;
         bool over = PetGeometry.IsOverWindowBody((float)(mouse.X - x), (float)(mouse.Y - y));
-        host.SetIgnoreMouse(!(over || mode is Dragging || pressing));
+        bool dropping = FileDrop.Armed && InDropArea(mouse);   // PHASE 4: a file drag over Pengu keeps the drop area live
+        host.SetIgnoreMouse(!(over || mode is Dragging || pressing || dropping));
+    }
+
+    // PHASE 4 (file drop, FileDrop.cs). Mac: FileDropController arms within the pet window frame + 12 pt.
+    /// <summary>True when the cursor is over the pet's own rectangle grown by <see cref="FileDrop.ArmMargin"/> points.</summary>
+    public bool InDropArea(PointD? at = null)
+    {
+        if (!IsRunning) return false;
+        var m = at ?? host.Mouse;
+        var size = PetGeometry.WindowSize;
+        double lx = m.X - x, ly = m.Y - y, g = FileDrop.ArmMargin;
+        return lx >= -g && lx <= size.X + g && ly >= -g && ly <= size.Y + g;
+    }
+
+    /// <summary>The pet's own rectangle on screen in pixels (left, top, width, height), for the drop outline.</summary>
+    public (int Left, int Top, int Width, int Height) PixelRect()
+    {
+        double s = host.DpiScale;
+        var size = PetGeometry.WindowSize;
+        return ((int)Math.Round(x * s), (int)Math.Round(-(y + size.Y) * s), (int)Math.Round(size.X * s), (int)Math.Round(size.Y * s));
     }
 
     // MARK: Mouse (drag / poke). The host forwards window mouse messages; positions come from host.Mouse.

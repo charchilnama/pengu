@@ -19,5 +19,7 @@
     <ProjectReference Include="..\..\src\Pengu.Platform\Pengu.Platform.csproj" />
     <!-- Built first (not referenced as an assembly): HookTransportTests run the real pengu-hook.exe. -->
     <ProjectReference Include="..\..\src\Pengu.Hook\Pengu.Hook.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <!-- PHASE 4: built first (not referenced as an assembly): ChatTests run the real ClaudeRunner against fake-claude.exe. -->
+    <ProjectReference Include="..\FakeClaude\FakeClaude.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 </Project>
