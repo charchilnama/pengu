@@ -95,6 +95,8 @@ internal sealed class PanelWindow
     readonly PetBridge bridge;
     readonly NavigationView nav;
     readonly List<Action<PetSnapshot>> refreshers = [];
+    /// <summary>Kept in a field: a DispatcherQueueTimer held only by a local is collected and silently stops ticking.</summary>
+    readonly DispatcherQueueTimer refreshTimer;
     bool updating;   // true while controls follow the snapshot: their change handlers must not post back
 
     static readonly (string Label, int Minutes)[] SleepChoices =
@@ -125,10 +127,10 @@ internal sealed class PanelWindow
         aw.Resize(new Windows.Graphics.SizeInt32((int)(820 * scale), (int)(640 * scale)));
         aw.Closing += (s, e) => { e.Cancel = true; s.Hide(); };   // keep the window (and WinUI) for the next open
 
-        var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        timer.Interval = TimeSpan.FromMilliseconds(500);
-        timer.Tick += (_, _) => Refresh();
-        timer.Start();
+        refreshTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        refreshTimer.Interval = TimeSpan.FromMilliseconds(500);
+        refreshTimer.Tick += (_, _) => Refresh();
+        refreshTimer.Start();
     }
 
     static double NativeDpi(Window w)

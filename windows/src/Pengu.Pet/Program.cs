@@ -30,6 +30,7 @@ internal static class Program
     {
         pet!.PrefsChanged(p.Clamped);
         UpdateShellScale();
+        Console.WriteLine($"\nsettings: size {p.SizePercent:0} %, speed {p.WalkSpeedPercent:0} %, {p.Activity}, idle {p.IdleReactions}, on top {p.AlwaysOnTop}, fur {p.FurQuality} (saved)");
         if (p.AlwaysOnTop != appliedTopmost)
         {
             appliedTopmost = p.AlwaysOnTop;
@@ -38,7 +39,13 @@ internal static class Program
         Publish();
     }
 
-    internal static void SetSleepMinutes(int m) { settings.SleepMinutes = m; settings.Save(); Publish(); }
+    internal static void SetSleepMinutes(int m)
+    {
+        settings.SleepMinutes = m;
+        settings.Save();
+        Publish();
+        Console.WriteLine($"\nsettings: fall asleep after {(m > 0 ? $"{m} min" : "never")} (saved; takes effect at the next wake-up)");
+    }
     internal static void SetHideOverFullscreen(bool v) { settings.HideOverFullscreen = v; settings.Save(); Publish(); }
     internal static void SetOpenPanelAtLaunch(bool v) { settings.OpenPanelAtLaunch = v; settings.Save(); Publish(); }
 
