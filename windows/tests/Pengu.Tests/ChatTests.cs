@@ -214,6 +214,7 @@ public class ChatLogicTests
 /// Uses the user's Claude subscription (three tiny turns). Run with:
 /// dotnet test --project tests\Pengu.Tests -c Release -- --filter-class Pengu.Tests.LiveClaudeTests --explicit only
 /// from a shell without the CLAUDE_* / ANTHROPIC_* variables of a Claude Code session.</summary>
+[Collection("Child processes")]
 public class LiveClaudeTests
 {
     [Fact(Explicit = true)]
@@ -301,7 +302,14 @@ public class DropOutlineTests
     }
 }
 
+/// <summary>These tests start child processes: they run alone, after the parallel tests, so they never slow down the
+/// timing checks of HookTransportTests (seen once: NoPenguRunningIsSilentAndFast took 1071 ms against its 800 ms limit
+/// while fake-claude runs were in flight).</summary>
+[CollectionDefinition("Child processes", DisableParallelization = true)]
+public sealed class ChildProcessCollection;
+
 /// <summary>The real ClaudeRunner against fake-claude.exe (tests/FakeClaude): a real child process, real pipes.</summary>
+[Collection("Child processes")]
 public class ClaudeRunnerTests
 {
     static string FakePath
