@@ -138,6 +138,7 @@ internal sealed partial class PanelWindow
             IsPaneToggleButtonVisible = false,
         };
         nav.MenuItems.Add(new NavigationViewItem { Content = "Pet", Tag = "pet", Icon = new SymbolIcon(Symbol.Emoji2) });
+        nav.MenuItems.Add(new NavigationViewItem { Content = "Reactions", Tag = "reactions", Icon = new SymbolIcon(Symbol.Emoji) });   // PHASE 5
         nav.MenuItems.Add(new NavigationViewItem { Content = "Agents", Tag = "agents", Icon = new SymbolIcon(Symbol.People) });
         nav.MenuItems.Add(new NavigationViewItem { Content = "General", Tag = "general", Icon = new SymbolIcon(Symbol.Setting) });
         nav.MenuItems.Add(new NavigationViewItem { Content = "About", Tag = "about", Icon = new SymbolIcon(Symbol.Help) });
@@ -185,6 +186,7 @@ internal sealed partial class PanelWindow
             case "general": BuildGeneral(page); break;
             case "agents": BuildAgents(page); break;
             case "about": BuildAbout(page); break;
+            case "reactions": ShowReactions(); Refresh(); return;   // PHASE 5: own layout (Panel.Reactions.cs)
             default: BuildPet(page); break;
         }
         nav.Content = new ScrollViewer { Content = page };
@@ -311,26 +313,31 @@ internal sealed partial class PanelWindow
         refreshers.Add(s => dims.Text = $"{(int)(PetGeometry.Width * s.Prefs.Scale)} x {(int)(PetGeometry.Height * s.Prefs.Scale)} pt window");
         Add(size, presets);
 
+        BuildOutfitSection(page);   // PHASE 5: Wardrobe (Panel.Reactions.cs)
+
         var beh = Group(page, "Behaviour", PetPrefs.Section.Behaviour,
             "Calm roams less, sits more and dozes off sooner; Lively walks and hops more and stays up longer. Idle reactions are the random " +
             "stretch, head scratch, love and wink (about one every 40 to 90 s on Normal). React to agent activity makes Pengu type or think " +
-            "while an agent works, wait when it needs you, celebrate a long finished task, and look surprised or shiver at failures. " +
-            "(Windows: the reaction clips and agent hooks come in later phases.)");
+            "while an agent works, wait when it needs you, celebrate a long finished task, and look surprised or shiver at failures.");   // PHASE 5
         SliderRow(beh, "Walking speed", PetPrefs.SpeedRange, s => s.Prefs.WalkSpeedPercent, v => SetPrefs(p => p with { WalkSpeedPercent = v }));
         ChoiceRow(beh, "Activity level", Enum.GetValues<ActivityLevel>(), l => l.Label(), s => s.Prefs.Activity, v => SetPrefs(p => p with { Activity = v }));
         ChoiceRow(beh, "Idle reactions", Enum.GetValues<IdleFrequency>(), f => f.Label(), s => s.Prefs.IdleReactions, v => SetPrefs(p => p with { IdleReactions = v }));
         Toggle(beh, "React to agent activity", s => s.Prefs.ReactToAgents, v => SetPrefs(p => p with { ReactToAgents = v }));
 
         var quick = Group(page, "Quick actions", caption:
-            "Click Pengu to poke it, drag it to move it around, click it a few times fast to make it dizzy. " +
-            "(Stretch and Celebrate need the reaction clips, which come in a later phase.)");
+            "Click Pengu to poke it, drag it to move it around, click it a few times fast to make it dizzy.");   // PHASE 5
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var sleep = new Button();
         sleep.Click += (_, _) => bridge.Post(() => { if (Program.Pet!.IsSleeping) Program.Pet.WakeUp(); else Program.Pet.SleepNow(); });
         refreshers.Add(s => sleep.Content = s.Sleeping ? "Wake up" : "Put to sleep");
         row.Children.Add(sleep);
-        row.Children.Add(new Button { Content = "Stretch", IsEnabled = false });
-        row.Children.Add(new Button { Content = "Celebrate", IsEnabled = false });
+        // PHASE 5: the reaction clips exist now
+        foreach (var (label, clip) in new[] { ("Stretch", "stretch"), ("Celebrate", "celebrate") })
+        {
+            var b = new Button { Content = label };
+            b.Click += (_, _) => bridge.Post(() => Program.Pet!.PlayReaction(clip));
+            row.Children.Add(b);
+        }
         Add(quick, row);
     }
 
@@ -637,7 +644,7 @@ internal sealed partial class PanelWindow
         sp.Children.Add(new TextBlock { Text = "Pengu for Windows", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         string ver = typeof(PanelHost).Assembly.GetName().Version?.ToString(3) ?? "dev";
         sp.Children.Add(new TextBlock { Text = $"Version {ver} (development build). A native port of the Mac app: the penguin, its walking, " +
-            "throwing and naps are here; agent cards, chat, reactions, outfits and sounds come in the next phases.", TextWrapping = TextWrapping.Wrap });
+            "throwing and naps are here; agent cards, chat and sounds come in the next phases.", TextWrapping = TextWrapping.Wrap });
         sp.Children.Add(new TextBlock { Text = "MIT licence. Uses the Windows App SDK (Microsoft licence) and Vortice.Windows (MIT).", TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush") });
         var link = new HyperlinkButton { Content = "github.com/charchilnama/pengu", NavigateUri = new Uri("https://github.com/charchilnama/pengu"), Padding = new Thickness(0) };
         sp.Children.Add(link);

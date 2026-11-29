@@ -19,5 +19,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Shaders\Penguin.hlsl" LogicalName="Penguin.hlsl" />
+    <!-- PHASE 5: sprite and outfit passes -->
+    <EmbeddedResource Include="Shaders\Sprites.hlsl" LogicalName="Sprites.hlsl" />
+    <EmbeddedResource Include="Shaders\Outfit.hlsl" LogicalName="Outfit.hlsl" />
   </ItemGroup>
 </Project>

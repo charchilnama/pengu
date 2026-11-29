@@ -37,6 +37,9 @@ public sealed class PenguinRenderer : IDisposable
     readonly List<ID3D11ShaderResourceView> albedo = [];
     readonly List<ID3D11Texture2D> textures = [];
     readonly ID3D11ShaderResourceView lengthMap, flowMap, strands, clumps, white;
+    // PHASE 5: reaction sprites and 3D outfits (SpritePass.cs, OutfitPass.cs)
+    public SpritePass Sprites { get; }
+    public OutfitPass Outfits { get; }
 
     /// <param name="assets">Folder with blockout.glb, params.json, length.png, flow.png, strands_512.r8, clumps_256.rgba.</param>
     public PenguinRenderer(ID3D11Device device, string assets)
@@ -98,6 +101,11 @@ public sealed class PenguinRenderer : IDisposable
         strands = MakeTexture(512, 512, Format.R8_UNorm, File.ReadAllBytes(Path.Combine(assets, "strands_512.r8")), 1, mips: true);
         clumps = MakeTexture(256, 256, Format.R8G8B8A8_UNorm, File.ReadAllBytes(Path.Combine(assets, "clumps_256.rgba")), 4, mips: true);
         white = MakeTexture(1, 1, Format.R8G8B8A8_UNorm, [255, 255, 255, 255], 4, mips: false);
+        // PHASE 5
+        var spriteFolder = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(assets)))!, "sprites");
+        var (atlasPixels, atlasFrom) = SpriteAtlasFile.TryLoad(spriteFolder);
+        Sprites = new SpritePass(device, spriteFolder, atlasPixels, atlasFrom);
+        Outfits = new OutfitPass(device);
     }
 
     static string LoadShaderSource()
@@ -186,6 +194,9 @@ public sealed class PenguinRenderer : IDisposable
             LastDrawCalls++;
         }
 
+        // PHASE 5: sprites behind the penguin
+        if (Scene.Sprites.Count > 0) { int n = Sprites.Encode(ctx, Scene, viewProj, camPos, false, premul, depthOff); if (n > 0) { LastTriangles += 2 * n; LastDrawCalls++; } }
+
         var f = Scene.FrameUniforms(viewProj, camPos);
         Upload(frameCB, f);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
@@ -225,10 +236,15 @@ public sealed class PenguinRenderer : IDisposable
             }
             LastDrawCalls++;
         }
+
+        // PHASE 5: worn 3D items (depth tested against the fur), then the sprites in front
+        if (Scene.Outfit.Count > 0) { Outfits.Encode(ctx, frameCB, Scene, opaque, premul); LastTriangles += Outfits.LastTriangles; LastDrawCalls += Outfits.LastDrawCalls; }
+        if (Scene.Sprites.Count > 0) { int n = Sprites.Encode(ctx, Scene, viewProj, camPos, true, premul, depthOff); if (n > 0) { LastTriangles += 2 * n; LastDrawCalls++; } }
     }
 
     public void Dispose()
     {
+        Sprites.Dispose(); Outfits.Dispose();   // PHASE 5
         foreach (var b in vbufs) b.Dispose();
         foreach (var b in ibufs) b.Dispose();
         foreach (var s in albedo) s.Dispose();

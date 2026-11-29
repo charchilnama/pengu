@@ -101,6 +101,7 @@ internal static class Program
     static CompositionSurface? surface;
     static PenguinRenderer? renderer;
     static PenguinBrain? brain;
+    static readonly PetOutfit petOutfit = new();   // PHASE 5: worn 3D outfit (fades, sway, wear list)
     static PetController? pet;
     static Settings settings = new();
     static Tray? tray;
@@ -224,7 +225,8 @@ internal static class Program
         renderer = new PenguinRenderer(device, AssetsFolder());
         surface = new CompositionSurface(device, hwnd, pxW, pxH);
         UpdateShellScale();
-        brain = new PenguinBrain(renderer.Scene, () => PetPrefs.Current);
+        brain = new PenguinBrain(renderer.Scene, () => PetPrefs.Current,
+                                 catalog: Pengu.Core.Reactions.ReactionCatalog.Shared);   // PHASE 5: the 12 reaction clips
         brain.IdleReactions.SetFrequency(PetPrefs.Current.IdleReactions);
         host = new Host();
         pet = new PetController(host, brain, settings, () => clock.Elapsed.TotalSeconds);
@@ -331,6 +333,7 @@ internal static class Program
         double dt = pet!.Tick();
         long tb = Stopwatch.GetTimestamp();
         brain!.Update(pet.Motion, dt);
+        petOutfit.Frame(renderer!.Scene, dt);   // PHASE 5
         // Where the agent card points: the top of the pet's head, in screen pixels.
         double k = PetGeometry.Scale * dpi / 96.0;
         PetAnchor.Set((int)(host!.petLeft + PetGeometry.HeadTop.X * k), (int)(host.petTop + PetGeometry.HeadTop.Y * k));
