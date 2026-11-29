@@ -345,8 +345,8 @@ public sealed class PetController
 
         var m = new PetMotion { Direction = motion.Direction };
         m.CursorOffset = new VectorD((mouse.X - (x + head.X)) / Sc, (mouse.Y - (y + head.Y)) / Sc);
-        // Stand still while the agent card is open (a card that walks away can't be clicked). PHASE 4: || chat card.
-        bool cardOpen = AgentCard.IsShown;
+        // Stand still while the agent card or the chat card is open (a card that walks away can't be clicked).
+        bool cardOpen = AgentCard.IsShown || ChatCard.IsShown;   // PHASE 4: chat card
         bool still = brain.WantsToStayStill || cardOpen;
         brain.IdleReactionsBlocked = cardOpen;
         double floor = FloorY(scr);

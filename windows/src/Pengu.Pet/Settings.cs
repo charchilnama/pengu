@@ -55,6 +55,8 @@ public sealed class Settings
     public bool OpenPanelAtLaunch { get; set; }
     /// <summary>Minutes of idleness before sleeping (Mac: PenguSettings.currentSleepMinutes, default 5).</summary>
     public int SleepMinutes { get; set; } = 5;
+    /// <summary>Chat and dictation switches (Mac: ChatPrefs, pengu.pref.chatEnabled / dictationEnabled). PHASE 4</summary>
+    public ChatPrefs Chat { get; set; } = new();
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Pengu");
     public static string FilePath => Path.Combine(Folder, "settings.json");
