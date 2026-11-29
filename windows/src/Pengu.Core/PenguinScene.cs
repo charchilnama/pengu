@@ -136,7 +136,7 @@ public static class PenguinCamera
     }
 }
 
-public sealed class PenguinScene
+public sealed partial class PenguinScene   // PHASE 5: partial (outfit state + pass helpers in PenguinScene.Outfit.cs)
 {
     public static readonly Vector3 NeckPivot = new(0, 1.35f, 0);
     public static readonly Vector2 NeckRange = new(1.2f, 1.5f);

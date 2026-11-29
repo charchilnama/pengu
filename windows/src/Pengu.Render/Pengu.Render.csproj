@@ -13,11 +13,16 @@
     <PackageReference Include="Vortice.DXGI" Version="[3.8.3]" />
     <PackageReference Include="Vortice.DirectComposition" Version="[3.8.3]" />
     <PackageReference Include="Vortice.D3DCompiler" Version="[3.8.3]" />
+    <!-- PHASE 5: Direct2D SVG for the sprite atlas (user-approved 2026-11-29; already a dependency of Vortice.DirectComposition, now pinned directly). -->
+    <PackageReference Include="Vortice.Direct2D1" Version="[3.8.3]" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Pengu.Core\Pengu.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Shaders\Penguin.hlsl" LogicalName="Penguin.hlsl" />
+    <!-- PHASE 5: sprite and outfit passes -->
+    <EmbeddedResource Include="Shaders\Sprites.hlsl" LogicalName="Sprites.hlsl" />
+    <EmbeddedResource Include="Shaders\Outfit.hlsl" LogicalName="Outfit.hlsl" />
   </ItemGroup>
 </Project>
