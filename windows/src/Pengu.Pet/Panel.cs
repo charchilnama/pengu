@@ -110,7 +110,8 @@ public static class PanelHost
     }
 }
 
-internal sealed class PanelWindow
+// Partial: each phase adds its own panel pages in its own file (Panel.<Phase>.cs) to keep parallel branches mergeable.
+internal sealed partial class PanelWindow
 {
     readonly Window win;
     readonly PetBridge bridge;
