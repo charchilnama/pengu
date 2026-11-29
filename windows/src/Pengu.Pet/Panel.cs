@@ -137,6 +137,7 @@ internal sealed class PanelWindow
             IsPaneToggleButtonVisible = false,
         };
         nav.MenuItems.Add(new NavigationViewItem { Content = "Pet", Tag = "pet", Icon = new SymbolIcon(Symbol.Emoji2) });
+        nav.MenuItems.Add(new NavigationViewItem { Content = "Agents", Tag = "agents", Icon = new SymbolIcon(Symbol.People) });
         nav.MenuItems.Add(new NavigationViewItem { Content = "General", Tag = "general", Icon = new SymbolIcon(Symbol.Setting) });
         nav.MenuItems.Add(new NavigationViewItem { Content = "About", Tag = "about", Icon = new SymbolIcon(Symbol.Help) });
         nav.SelectionChanged += (_, e) => ShowPage((e.SelectedItem as NavigationViewItem)?.Tag as string ?? "pet");
@@ -181,6 +182,7 @@ internal sealed class PanelWindow
         switch (tag)
         {
             case "general": BuildGeneral(page); break;
+            case "agents": BuildAgents(page); break;
             case "about": BuildAbout(page); break;
             default: BuildPet(page); break;
         }
@@ -371,6 +373,128 @@ internal sealed class PanelWindow
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{Settings.Folder}\"") { UseShellExecute = true });
         };
         Add(logs, open);
+    }
+
+    // ---- Agents (Mac: AgentsPage + SetupWindow): connect Claude Code with a preview of the exact change ----
+
+    void BuildAgents(StackPanel page)
+    {
+        Header(page, "Agents", "Connect your AI coding agents so Pengu can show what they do and answer their questions.");
+        var installer = Pengu.Platform.Agents.ClaudeHookInstaller.Standard(Program.BundledHelperPath());
+        var g = Group(page, "Claude Code", caption:
+            "Connecting adds Pengu's hooks to Claude Code's settings.json (only entries for pengu-hook; everything else is kept, " +
+            "and a dated backup is made first). Claude Code sessions started after that, in a terminal, an IDE or the Claude desktop " +
+            "app, send their events to Pengu, and permission requests and questions also appear on Pengu's card. If Pengu is not " +
+            "running, Claude Code works exactly as before.");
+        var status = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        var paths = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush"),
+            Text = $"Settings: {installer.SettingsPath}\nHelper: {installer.StableHelperPath}" };
+        var warn = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xC0, 0x6A, 0x00)) };
+        var connect = new Button { Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var disconnect = new Button { Content = "Disconnect..." };
+        var result = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        void Refresh()
+        {
+            try
+            {
+                var r = installer.GetReport();
+                status.Text = r.Status switch
+                {
+                    Pengu.Platform.Agents.ClaudeHookInstaller.Status.Connected => "Connected",
+                    Pengu.Platform.Agents.ClaudeHookInstaller.Status.NeedsUpdate => "Connected, needs an update",
+                    _ => "Not connected",
+                };
+                connect.Content = r.Status == Pengu.Platform.Agents.ClaudeHookInstaller.Status.NotConnected ? "Connect..." : "Update...";
+                connect.IsEnabled = r.Status != Pengu.Platform.Agents.ClaudeHookInstaller.Status.Connected;
+                disconnect.IsEnabled = r.Status != Pengu.Platform.Agents.ClaudeHookInstaller.Status.NotConnected;
+                warn.Text = r.CoucouPresent ? "Coucou's hooks are also installed. Pengu never changes them, but both apps will react to Claude Code." : "";
+                warn.Visibility = r.CoucouPresent ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch (Exception e)
+            {
+                status.Text = "Can't read the settings";
+                warn.Text = e.Message; warn.Visibility = Visibility.Visible;
+                connect.IsEnabled = disconnect.IsEnabled = false;
+            }
+        }
+        connect.Click += async (_, _) => await RunInstaller(installer, Pengu.Platform.Agents.ClaudeHookInstaller.Action.Install, result, Refresh);
+        disconnect.Click += async (_, _) => await RunInstaller(installer, Pengu.Platform.Agents.ClaudeHookInstaller.Action.Uninstall, result, Refresh);
+        Add(g, status);
+        Add(g, paths);
+        Add(g, warn);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(connect);
+        row.Children.Add(disconnect);
+        Add(g, row);
+        Add(g, result);
+        Refresh();
+
+        var later = Group(page, "Codex and Antigravity");
+        Add(later, new TextBlock { Text = "Coming next: Pengu will connect these the same way once Claude Code works on Windows.", TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush") });
+    }
+
+    /// <summary>Preview dialog with the exact change, then apply on "Connect" / "Disconnect" (Mac: SetupWindow).</summary>
+    async Task RunInstaller(Pengu.Platform.Agents.ClaudeHookInstaller installer, Pengu.Platform.Agents.ClaudeHookInstaller.Action action,
+                            TextBlock result, Action refresh)
+    {
+        bool install = action == Pengu.Platform.Agents.ClaudeHookInstaller.Action.Install;
+        Pengu.Platform.Agents.ClaudeHookInstaller.Preview pv;
+        try { pv = installer.MakePreview(action); }
+        catch (Exception e) { result.Text = e.Message; return; }
+        if (!pv.HasChanges)
+        {
+            if (!install) installer.Apply(pv);
+            result.Text = install ? "Already up to date. Nothing was written." : "Nothing to remove.";
+            refresh();
+            return;
+        }
+        var lines = new StackPanel();
+        foreach (var d in pv.Diff)
+        {
+            var (prefix, color) = d.Kind switch
+            {
+                Pengu.Platform.Agents.ClaudeHookInstaller.DiffKind.Added => ("+ ", Windows.UI.Color.FromArgb(40, 0x22, 0xA0, 0x55)),
+                Pengu.Platform.Agents.ClaudeHookInstaller.DiffKind.Removed => ("- ", Windows.UI.Color.FromArgb(40, 0xE0, 0x3E, 0x3E)),
+                Pengu.Platform.Agents.ClaudeHookInstaller.DiffKind.Gap => ("", Microsoft.UI.Colors.Transparent),
+                _ => ("  ", Microsoft.UI.Colors.Transparent),
+            };
+            lines.Children.Add(new Border { Background = new SolidColorBrush(color), Child = new TextBlock { Text = prefix + d.Text, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5 } });
+        }
+        var body = new StackPanel { Spacing = 10, MaxWidth = 640 };
+        body.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = (install
+                ? (pv.WillCreateFile ? $"Pengu will create {installer.SettingsPath} with its hooks, and copy the helper to {installer.StableHelperPath}."
+                                     : $"Pengu will change {installer.SettingsPath} as shown below. A dated backup is made first.")
+                : $"Pengu will remove its own hook entries from {installer.SettingsPath} as shown below. A dated backup is made first.")
+                + (install ? " Claude Code sessions started after this will report to Pengu." : ""),
+        });
+        body.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Background = Res("SubtleFillColorSecondaryBrush"),
+            Child = new ScrollViewer { MaxHeight = 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = lines },
+        });
+        var dialog = new ContentDialog
+        {
+            XamlRoot = win.Content.XamlRoot,
+            Title = install ? "Connect Claude Code" : "Disconnect Claude Code",
+            Content = body,
+            PrimaryButtonText = install ? "Connect" : "Disconnect",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,   // nothing is written unless the user clicks the action
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) { result.Text = "Cancelled. Nothing was written."; return; }
+        try
+        {
+            var r = installer.Apply(pv);
+            result.Text = (install ? "Connected." : "Disconnected.")
+                + (r.Backup != null ? $" Backup: {r.Backup}" : r.CreatedFile ? " (settings.json was created)" : "")
+                + (install ? " Start a new Claude Code session to use it." : "");
+            Console.WriteLine($"\nagents: Claude Code {(install ? "connected" : "disconnected")}; backup {r.Backup ?? "none"}");
+        }
+        catch (Exception e) { result.Text = e.Message; }
+        refresh();
     }
 
     static void BuildAbout(StackPanel page)

@@ -80,6 +80,17 @@ internal static class Program
         catch { return false; }
     }
 
+    /// <summary>The hook helper shipped with Pengu: next to Pengu's exe (packaged, phase 7), else the development
+    /// Native AOT build (windows/tools/publish-hook.ps1 -> windows/src/Pengu.Hook/bin/aot/pengu-hook.exe).</summary>
+    internal static string BundledHelperPath()
+    {
+        string local = Path.Combine(AppContext.BaseDirectory, "pengu-hook.exe");
+        if (File.Exists(local)) return local;
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d != null && !Directory.Exists(Path.Combine(d.FullName, "windows", "src", "Pengu.Hook"))) d = d.Parent;
+        return d == null ? local : Path.Combine(d.FullName, "windows", "src", "Pengu.Hook", "bin", "aot", "pengu-hook.exe");
+    }
+
     static void OpenPanel()
     {
         Publish();
