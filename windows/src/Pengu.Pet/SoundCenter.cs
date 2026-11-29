@@ -93,12 +93,22 @@ internal sealed class SoundCenter : IBrainSound
             policy.Force(now);
             Start(id, g);
         }
-        if (output?.DeviceChanged == true) ConfigurationChanged();
+        if (output?.DeviceChanged == true) { ConfigurationChanged(); return; }
+        if (output is { IsRunning: false, IsStarting: false } dead)
+        {
+            // the asynchronous start failed, or the stream stopped: back off like the Mac's failed engine.start()
+            Console.WriteLine($"\nsound engine failed (retry in {(int)SoundWarmPolicy.RetryBackoff} s): {dead.LastError ?? "the stream stopped"}");
+            policy.StartFailed(now);
+            StopEngine();
+        }
         if (!ticking || now < nextTick) return;
         nextTick = now + 2;
         if (!policy.ShouldRun(now, WarmInputsNow())) { Shutdown(); return; }
-        if (output?.IsRunning != true) EnsureEngine();
+        if (!Up) EnsureEngine();
     }
+
+    /// <summary>The engine is running or starting (sounds played while it starts wait on their voice).</summary>
+    bool Up => output is { } o && (o.IsRunning || o.IsStarting);
 
     // ---- environment ----
 
@@ -131,7 +141,7 @@ internal sealed class SoundCenter : IBrainSound
     /// <summary>Pre-warm on pet activity (throttled to once a second while the engine is down).</summary>
     void WarmUpIfNeeded()
     {
-        if (output?.IsRunning == true) return;
+        if (Up) return;
         double now = Clock();
         if (now - lastWarmCheck < 1 || !policy.MayAttemptStart(now)) return;
         lastWarmCheck = now;
@@ -140,19 +150,13 @@ internal sealed class SoundCenter : IBrainSound
 
     bool EnsureEngine()
     {
-        if (output?.IsRunning == true) return true;
+        if (Up) return true;
         double now = Clock();
         if (!policy.MayAttemptStart(now)) return false;
         StopEngine();
         ticking = true;
         var o = new SoundOutput { Log = s => Console.WriteLine("\n" + s) };
-        if (!o.Start(out string? err))
-        {
-            Console.WriteLine($"\nsound engine failed (retry in {(int)SoundWarmPolicy.RetryBackoff} s): {err}");
-            o.Dispose();
-            policy.StartFailed(now);
-            return false;
-        }
+        o.BeginStart();   // asynchronous (cold start ~0.5 s on the dev laptop): a failure shows up in Tick
         policy.StartSucceeded();
         output = o;
         Array.Clear(busy);

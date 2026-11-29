@@ -24,28 +24,46 @@ public sealed class SoundOutput : IDisposable
     volatile string? deviceId;
     DeviceWatcher? watcher;
 
+    volatile bool starting;
+    volatile string? lastError;
+
     /// <summary>True while the stream is running (false after a failure or a device loss).</summary>
     public bool IsRunning => running;
+    /// <summary>True between <see cref="BeginStart"/> and the render thread reporting (sounds played meanwhile are queued).</summary>
+    public bool IsStarting => starting;
+    /// <summary>Why the last start failed (null when it did not).</summary>
+    public string? LastError => lastError;
     /// <summary>Set when the default output device changed (or the stream lost its device): rebuild.</summary>
     public bool DeviceChanged => watcher?.Changed == true;
     public string? DeviceId => deviceId;
     public Action<string>? Log { get; set; }
+
+    /// <summary>Opens and starts the stream on the render thread without waiting (a cold start takes ~0.5 s on the dev
+    /// laptop, a warm one ~25 ms: too long for the pet thread). Watch <see cref="IsStarting"/> / <see cref="LastError"/>.</summary>
+    public void BeginStart()
+    {
+        if (running || starting) return;
+        Stop();
+        stopRequested = false;
+        lastError = null;
+        starting = true;
+        var ready = new ManualResetEventSlim();
+        thread = new Thread(() => { Run(ready, e => lastError = e); starting = false; ready.Dispose(); })
+                 { IsBackground = true, Name = "Pengu sound", Priority = ThreadPriority.Highest };
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+    }
 
     /// <summary>Opens the stream and starts it; waits for the render thread to report (up to 2 s). False on any failure.</summary>
     public bool Start(out string? error)
     {
         error = null;
         if (running) return true;
-        Stop();
-        stopRequested = false;
-        using var ready = new ManualResetEventSlim();
-        string? err = null;
-        thread = new Thread(() => Run(ready, e => err = e)) { IsBackground = true, Name = "Pengu sound", Priority = ThreadPriority.Highest };
-        thread.SetApartmentState(ApartmentState.MTA);
-        thread.Start();
-        if (!ready.Wait(2000)) { error = "the audio stream did not start in time"; Stop(); return false; }
-        error = err;
-        return running;
+        BeginStart();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (starting && !running && sw.ElapsedMilliseconds < 2000) Thread.Sleep(2);
+        if (!running) { error = lastError ?? "the audio stream did not start in time"; Stop(); return false; }
+        return true;
     }
 
     /// <summary>Plays <paramref name="samples"/> on voice <paramref name="voice"/>, after <paramref name="delaySeconds"/>.
@@ -108,6 +126,7 @@ public sealed class SoundOutput : IDisposable
             int task = 0;
             mmcss = CoreAudio.AvSetMmThreadCharacteristicsW("Games", ref task);
             running = true;
+            starting = false;
             ready.Set();
             while (!stopRequested)
             {
