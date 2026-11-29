@@ -43,3 +43,7 @@ See `PLAN.md` for details.
 ## Credits
 
 Contains code adapted from Coucou by Louis Raillé (MIT); see `THIRD_PARTY_NOTICES.md`. Coucou's name, Mochi character, icon and sounds are not used.
+
+## License
+
+Pengu is released under the MIT License (see `LICENSE`). The penguin model, fur maps and sprites in `Resources/` are part of this project and covered by the same license. Third-party notices are in `THIRD_PARTY_NOTICES.md`.
