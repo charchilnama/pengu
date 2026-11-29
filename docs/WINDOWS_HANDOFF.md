@@ -28,10 +28,10 @@ Geometry output-10, fur v6b, palette `#2D2D34` (body) / `#F8F8F8` (belly) / `#FF
 
 ## 5. Prerequisites on the Mac side (updated by the Mac session)
 - [x] Windows design doc + spike scaffold + spec proposal written (2026-11-28)
-- [ ] Mac auto-updater built (`Sources/Pengu/Update/`, `scripts/release.sh`, `docs/AUTO_UPDATE.md`) and the Windows update design aligned with it
-- [ ] Mac P0 polish merged (sitting pose, carry sway, idle checks, flipper fleck, eye-patch blink)
+- [x] Mac auto-updater built and unit-tested offline, not yet tried live (`Sources/Pengu/Update/`, `scripts/release.sh`, `docs/AUTO_UPDATE.md`); the Windows update design still has to be aligned with it (Ed25519 manifest format: see `Sources/Pengu/Update/UpdateLogic.swift`)
+- [x] Mac P0 polish merged (sitting pose, carry sway, idle micro-behaviours, flipper fleck, eye-patch blink); not yet seen live, see `docs/P0_LIVE_CHECKS.md`
 - [ ] Mac exporter for golden test data (`windows/spec-proposal/README.md`, about 1.5 days) so the C# port can be tested numerically
-- [ ] First public commit pushed to `charchilnama/pengu` (so the Windows machine can clone it)
+- [x] First public commit pushed to `charchilnama/pengu` (2026-11-28, commit 308ad26)
 - [ ] Mac live-tested: Codex and Antigravity installers (hooks never seen live yet), real permission card Allow/Deny/Always
 
 ## 6. Windows checklist (phases from the design doc; edit as the plan changes)
@@ -57,3 +57,4 @@ See section 12 of `docs/WINDOWS_DESIGN.md` for D0-D14. Most important first: D0 
 | Date and time | By | What happened | Next |
 |---|---|---|---|
 | 2026-11-28 23:10 +0530 | Mac session | Decision: native Windows app (C#/WinUI 3/D3D11). Design doc, spike scaffold and spec proposal written, nothing compiled (no .NET on the Mac). Mac work (auto-update, P0 polish, installers live-test) still running. | Finish Mac work, push the repo, then start the Windows session at D0 and the spike. |
+| 2026-11-29 00:00 +0530 | Mac session | Mac work for this phase is done and pushed: auto-updater (offline-tested), P0 polish, Codex + Antigravity installers, 23 test suites green, Release build green (0.1.0). Still open on the Mac: live test of installers/updater/new sit+carry, the golden-test exporter (`windows/spec-proposal`), a first GitHub release. | Start the Windows session at D0 (confirm the machine), approve the install list, build and run `windows/spike`. |
