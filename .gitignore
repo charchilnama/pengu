@@ -11,8 +11,10 @@ Pengu.xcodeproj/
 tools/**/out/
 tools/**/legacy2d/
 video/
-windows/spike/**/bin/
-windows/spike/**/obj/
+windows/**/bin/
+windows/**/obj/
+windows/out/
+windows/**/TestResults/
 
 # private notes and secrets: never commit
 docs/HANDOFF.md

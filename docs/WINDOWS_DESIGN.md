@@ -377,6 +377,13 @@ Total to feature-lite parity about 52-68 days; MVP about 32-39 days. These are g
 | D13 | Product name/branding on Windows: same "Pengu", same icon, tray icon design (monochrome template like the Mac menu-bar icon vs coloured) | same name; coloured tray icon |
 | D14 | Where the spike result gates the plan: go/no-go criteria (e.g. click-through feels right, CPU under about 5 % with real rendering) | adopt the README checklist |
 
+**Answers recorded 2026-11-29 11:43 +0530 (Windows session):**
+- D0: answered; see `docs/WINDOWS_HANDOFF.md` section 7.
+- D1: `windows/` subfolder in this repo. This is how the repo is already laid out; the user was not asked separately.
+- D2-D13: **the user approved the recommendations in the table above, as written** ("Approved, defaults"). In short: WinUI 3 with WPF fallback (D2), C# Native AOT helper with the 50 ms gate (D3), unsigned first build (D4), Velopack + Ed25519 manifest with a separate Windows key (D5), full scope with agent order Claude, then Codex, then agy, WSL postponed (D6), Win+H hint for dictation (D7), Ctrl+Alt+Shift+P/C (D8), sprite atlas baked on the Mac (D9; D9b still deferred), Mac is the source of truth for `spec/` (D10), hide over fullscreen with a setting (D11), Windows 10 1903+ / 11, x64 only (D12), same name and icon with a coloured tray icon (D13).
+- D14: **go**, decided by the user on 2026-11-29 11:41 after a partial spike run. Live DPI change, fullscreen and the cause of the low fps are left unverified (see the handoff Status log).
+- Scope: the user asked for **full Mac feature parity** (phases 1-7 of section 11), built in that order. The automated parity tests (golden vectors, render IoU) stay in; only the manual spike checklist was cut short.
+
 ---
 
 ## 13. Sources used (28 Nov 2026)

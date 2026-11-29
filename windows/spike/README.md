@@ -19,8 +19,8 @@ windows/spike/src/Pengu.Spike/   Program.cs (window, drag, hit toggle, raster, s
 
 ## Build and run on Windows (10 1809+ or 11)
 
-1. Install the .NET SDK, version 8.0 or newer (8, 9 or 10 all work; the project targets `net8.0`):
-   `winget install Microsoft.DotNet.SDK.8` (or download from dot.net). No Visual Studio is needed; the `dotnet` CLI is enough. (VS 2022 with the ".NET desktop development" workload also works: open the folder or the csproj.)
+1. Install the .NET 10 SDK (the project targets `net10.0`, the current LTS; it was retargeted from `net8.0` on 2026-11-29 because .NET 8 support ended on 2026-11-10):
+   `winget install Microsoft.DotNet.SDK.10` (or download from dot.net). No Visual Studio is needed; the `dotnet` CLI is enough. (VS 2022 with the ".NET desktop development" workload also works: open the folder or the csproj.)
 2. In PowerShell:
    ```powershell
    cd windows\spike\src\Pengu.Spike
