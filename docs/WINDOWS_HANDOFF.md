@@ -1,4 +1,4 @@
-﻿# Pengu for Windows: handoff and live status
+# Pengu for Windows: handoff and live status
 
 **Read this first, then keep it updated.** This file is the shared notebook between the Mac session and the Windows session. Every time you finish something, hit a blocker or make a decision, add a line to the **Status log** (newest at the bottom) with the real date and time (PowerShell: `Get-Date -Format "yyyy-MM-dd HH:mm zzz"`) and tick or edit the checklist. Never write progress that did not happen.
 
