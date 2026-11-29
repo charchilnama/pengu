@@ -137,9 +137,11 @@ internal sealed partial class PanelWindow
             OpenPaneLength = 190,
             IsPaneToggleButtonVisible = false,
         };
+        nav.MenuItems.Add(new NavigationViewItem { Content = "Home", Tag = "home", Icon = new SymbolIcon(Symbol.Home) });   // PHASE 6
         nav.MenuItems.Add(new NavigationViewItem { Content = "Pet", Tag = "pet", Icon = new SymbolIcon(Symbol.Emoji2) });
         nav.MenuItems.Add(new NavigationViewItem { Content = "Reactions", Tag = "reactions", Icon = new SymbolIcon(Symbol.Emoji) });   // PHASE 5
         nav.MenuItems.Add(new NavigationViewItem { Content = "Agents", Tag = "agents", Icon = new SymbolIcon(Symbol.People) });
+        nav.MenuItems.Add(new NavigationViewItem { Content = "Recap", Tag = "recap", Icon = new SymbolIcon(Symbol.Calendar) });   // PHASE 6
         nav.MenuItems.Add(new NavigationViewItem { Content = "General", Tag = "general", Icon = new SymbolIcon(Symbol.Setting) });
         nav.MenuItems.Add(new NavigationViewItem { Content = "About", Tag = "about", Icon = new SymbolIcon(Symbol.Help) });
         nav.SelectionChanged += (_, e) => ShowPage((e.SelectedItem as NavigationViewItem)?.Tag as string ?? "pet");
@@ -187,6 +189,8 @@ internal sealed partial class PanelWindow
             case "agents": BuildAgents(page); break;
             case "about": BuildAbout(page); break;
             case "reactions": ShowReactions(); Refresh(); return;   // PHASE 5: own layout (Panel.Reactions.cs)
+            case "home": BuildHome(page); break;     // PHASE 6
+            case "recap": BuildRecap(page); break;   // PHASE 6
             default: BuildPet(page); break;
         }
         nav.Content = new ScrollViewer { Content = page };
@@ -355,6 +359,7 @@ internal sealed partial class PanelWindow
         Add(g, login);
         Toggle(g, "Open this panel when Pengu starts", s => s.OpenPanelAtLaunch, v => bridge.Post(() => Program.SetOpenPanelAtLaunch(v)));
         BuildChatSection(page);   // PHASE 4 (Panel.Chat.cs; Mac: ChatSettingsSection right after this group)
+        BuildGeneralPhase6(page);   // PHASE 6: Dictation, Music, Sounds, Shortcuts (Mac order: after Chat)
 
         var fx = Group(page, "Effects", PetPrefs.Section.Effects,
             "Reduce motion switches off the big scenes and the throw and dizzy overlays; a simple squash and landing stay. " +

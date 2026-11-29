@@ -26,6 +26,18 @@ public sealed class NullBrainSound : IBrainSound
 public interface IMusicSignal
 {
     bool IsPlaying { get; }
+    // PHASE 6: the beat / groove inputs (Swift MusicPrefs.beatEnabled / grooveEnabled, BeatSignal.shared, systemUptime).
+    // Default members keep other implementations (tests, NoMusic) compiling: no beat, no groove.
+    /// <summary>"Dance to the beat" pref.</summary>
+    bool BeatEnabled => false;
+    /// <summary>"Groove while walking and resting" pref.</summary>
+    bool GrooveEnabled => false;
+    /// <summary>A capture delivered analysis since it started (BeatSignal.isLive).</summary>
+    bool BeatIsLive => false;
+    /// <summary>Latest beat analysis (BeatSignal.snapshot()).</summary>
+    Music.BeatState BeatSnapshot() => Music.BeatState.None;
+    /// <summary>Now on the analyzer's clock (seconds).</summary>
+    double Now => 0;
 }
 
 public sealed class NoMusic : IMusicSignal
