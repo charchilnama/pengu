@@ -113,9 +113,13 @@ public sealed class PenguinBrain : IPetBrain
     double nextHourCheck;
     // MUSIC DANCE: repeats the dance clip with pauses while the music signal says music plays.
     readonly MusicDanceCycle musicCycle;
-    // PHASE 6: BeatDancer (beat-driven pose blended with the fixed dance clip, BeatDance.swift), GrooveLayer / WalkCadence /
-    // GrooveGate (additive groove on walking / sitting, BeatDanceGroove.swift) and MusicPrefs / BeatSignal are not ported.
-    // The brain behaves as the Swift one with beat listening and groove switched off (lock = 0, cadence multiplier = 1).
+    // PHASE 6: BEAT DANCE (beat-driven pose blended with the fixed dance clip, BeatDance.swift) and GROOVE LAYER (additive
+    // groove on walking / sitting / the gaps between dances + walk cadence nudge, BeatDanceGroove.swift). The beat and the
+    // prefs come through IMusicSignal (default members: no beat, no groove, so the brain then acts as before).
+    readonly BeatDancer beatDancer = new();
+    readonly GrooveLayer groove = new();
+    readonly WalkCadence cadence = new();
+    double grooveBpm, grooveBeatPos;
 
     public PenguinBrain(PenguinScene scene, Func<PetPrefs> prefs, IBrainSound? sound = null, IBrainEffects? effects = null,
                         IMusicSignal? music = null, IReactionCatalog? catalog = null, Func<double>? random = null)
@@ -373,9 +377,12 @@ public sealed class PenguinBrain : IPetBrain
         bool sitting = m.Sitting && !sleeping && !carried && !walking && !hopping;
 
         animator.SetState(walking ? PenguinAnimationState.Walk : PenguinAnimationState.Idle);
-        // GROOVE LAYER (walk cadence): PHASE 6. Not ported: the cadence multiplier is 1 whenever the layer is off.
+        // GROOVE LAYER (2/3, PHASE 6): walk cadence follows the beat (step on the beat), within WalkCadence's limits. Uses last
+        // frame's groove clock; the multiplier is smoothed, so the one-frame lag is invisible. 1.0 whenever the layer is off.
         double baseWalkRate = BrainMath.Clamp(prefs().WalkFactor, 0.75, 1.35);
-        animator.WalkRate = baseWalkRate;
+        bool cadenceOn = walking && groove.Weight > 0.05 && groove.Locked && !prefs().ReduceMotion;
+        double cadenceMul = cadence.Update(dt, cadenceOn, groove.Locked ? grooveBpm : 0, grooveBeatPos, animator.WalkStepPhase, baseWalkRate);
+        animator.WalkRate = baseWalkRate * cadenceMul;
         animator.Update(dt);
         sound.WalkFrame(animator.WalkStepPhase, walking);   // SOUNDS: footsteps
 
@@ -410,17 +417,71 @@ public sealed class PenguinBrain : IPetBrain
         bool musicBusy = reactions.IsPlaying && !IsDance(reactions);
         bool musicEligible = !walking && !carried && !hopping && !sleeping && !reacting && yawnT < 0 && !m.LookingAround
             && alertT < 0 && !agentBusy && mood != AgentMood.NeedsYou && !sitting && !IdleReactionsBlocked && !sceneOn && !musicBusy;
-        // BEAT DANCE: PHASE 6 (beatDancer.update / ReactionPose.mixed / beat lock). With the beat off the fixed dance cycle runs:
-        switch (musicCycle.Tick(dt, music.IsPlaying, musicEligible))
+        // BEAT DANCE (2/2, PHASE 6): while the beat is locked the beat pose replaces the fixed clip (continuous, no rests);
+        // when confidence drops it fades back to the fixed dance. Same gates as above (musicEligible).
+        bool beatWanted = music.BeatEnabled && music.IsPlaying && music.BeatIsLive;
+        var beatSnap = music.BeatSnapshot();
+        double beatNow = music.Now;
+        if (beatNow - beatSnap.Stamp > 1.0) beatSnap = beatSnap with { Confidence = 0 };   // stale analysis counts as no beat
+        bool beatWasOn = beatDancer.Lock > 0;
+        var beatPose = beatDancer.Update(dt, beatNow, beatSnap, beatWanted && musicEligible);
+        if (beatDancer.Lock > 0)
         {
-            case MusicDanceCycle.Action.Start:
-                if (catalog.Named(DanceName) is { } dance) { reactions.Play(dance); microT = -1; }
-                break;
-            case MusicDanceCycle.Action.Stop:
-                if (IsDance(reactions)) reactions.Stop();
-                break;
+            rx = ReactionPoseMix.Mixed(rx, beatPose, beatDancer.Lock);
+            WantsToStayStill = true;
         }
-        // GROOVE LAYER (additive groove on walking / sitting / the gaps between dances): PHASE 6.
+        if (beatDancer.Locked)
+        {
+            // beat dance in charge: no fixed-dance cycle; a fixed clip still fading out is stopped once fully replaced
+            if (beatDancer.Lock >= 0.999 && IsDance(reactions)) reactions.Stop();
+            musicCycle.ResetIdle();
+        }
+        else if (beatWasOn && beatDancer.Lock > 0 && music.IsPlaying && musicEligible && !reactions.IsPlaying)
+        {
+            // beat lost: bring the fixed dance in under the fading beat pose
+            if (catalog.Named(DanceName) is { } dance) reactions.Play(dance);
+            musicCycle.ResumeDancing();
+        }
+        else
+        {
+            switch (musicCycle.Tick(dt, music.IsPlaying, musicEligible))
+            {
+                case MusicDanceCycle.Action.Start:
+                    if (catalog.Named(DanceName) is { } dance) { reactions.Play(dance); microT = -1; }
+                    break;
+                case MusicDanceCycle.Action.Stop:
+                    if (IsDance(reactions)) reactions.Stop();
+                    break;
+            }
+        }
+        // GROOVE LAYER (3/3, PHASE 6): additive groove on walking / sitting / the gaps between dances. Standing with the beat
+        // locked stays with the full beat dance above (standYield); the fixed dance clip also owns standing while it plays.
+        {
+            var pg = prefs();
+            var gc = new GrooveContext
+            {
+                PrefOn = music.GrooveEnabled,
+                MusicPlaying = music.IsPlaying,
+                Sleeping = sleeping, Carried = carried, Hopping = hopping, SceneOn = sceneOn,
+                Reacting = reacting, Yawning = yawnT >= 0,
+                AgentAttention = alertT >= 0 || agentBusy || mood == AgentMood.NeedsYou,
+                CardOpen = IdleReactionsBlocked,
+                OtherClip = reactions.IsPlaying && !IsDance(reactions),
+            };
+            var gb = beatSnap;
+            if (!(music.BeatEnabled && music.BeatIsLive)) gb = gb with { Confidence = 0 };   // beat listening off: free sway only
+            bool standOwned = reactions.IsPlaying && IsDance(reactions);
+            var gi = new GrooveLayer.Input(dt, beatNow, gb, GrooveGate.Allows(gc),
+                                           walking ? GrooveMode.Walking : sitting ? GrooveMode.Sitting : GrooveMode.Standing)
+            {
+                Intensity = GrooveLogic.Intensity((int)pg.Activity),
+                ReduceMotion = pg.ReduceMotion,
+                StandYield = standOwned ? 0 : 1 - beatDancer.Lock,
+            };
+            var go = groove.Update(gi);
+            grooveBpm = go.Bpm; grooveBeatPos = go.BeatPos;
+            if (go.Weight > 0) rx = ReactionPoseMix.Add(rx, go.Pose);
+        }
 
         // AUTOMATIC REACTIONS: ask the policy what (if anything) to play now. It never starts anything during a
         // scene, drag, flight or sleep, never cuts a preview / chat clip, and keeps cooldowns, priorities and the gap.

@@ -205,6 +205,7 @@ internal static class Program
         if (RegisterClassExW(ref wc) == 0) { Console.Error.WriteLine("RegisterClassEx failed " + Marshal.GetLastWin32Error()); return 1; }
 
         settings = Settings.Load();
+        Phase6.Create(settings);   // PHASE 6: sound, music, beat (before the brain)
         PetPrefs.Current = settings.Prefs;
         PetGeometry.Scale = (float)PetPrefs.Current.Scale;
 
@@ -224,7 +225,7 @@ internal static class Program
         renderer = new PenguinRenderer(device, AssetsFolder());
         surface = new CompositionSurface(device, hwnd, pxW, pxH);
         UpdateShellScale();
-        brain = new PenguinBrain(renderer.Scene, () => PetPrefs.Current);
+        brain = new PenguinBrain(renderer.Scene, () => PetPrefs.Current, sound: Phase6.BrainSound, music: Phase6.BrainMusic);   // PHASE 6: sound + music ports
         brain.IdleReactions.SetFrequency(PetPrefs.Current.IdleReactions);
         host = new Host();
         pet = new PetController(host, brain, settings, () => clock.Elapsed.TotalSeconds);
@@ -241,6 +242,7 @@ internal static class Program
                                                      settings.SleepMinutes, settings.HideOverFullscreen, settings.OpenPanelAtLaunch));
         agents = new AgentHost(bridge, pet, brain, () => clock.Elapsed.TotalSeconds);
         agents.Start();
+        Phase6.Start(hwnd, pet, agents, OpenPanel);   // PHASE 6: hotkeys, music watcher, recap recorder
         if (settings.OpenPanelAtLaunch || args.Contains("--panel")) OpenPanel();
         if (!quiet)
             Console.WriteLine($"Pengu: {desc}, dpi {dpi}, window {pxW}x{pxH} px, MSAA x{surface.Samples}, settings {Settings.FilePath}. " +
@@ -303,6 +305,7 @@ internal static class Program
             MsgWaitForMultipleObjectsEx(1, handles, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             if (fastPoll) pet.UpdateClickThrough();
             agents.Tick();
+            Phase6.Tick();   // PHASE 6
             while (PeekMessageW(out var msg, 0, 0, 0, PM_REMOVE))
             {
                 if (msg.message == WM_QUIT) { running = false; break; }
@@ -311,6 +314,7 @@ internal static class Program
             }
         }
         CloseHandle(timer);
+        Phase6.Shutdown();   // PHASE 6
         tray.Dispose();
         agents.Dispose();
         WTSUnRegisterSessionNotification(hwnd);
@@ -374,6 +378,7 @@ internal static class Program
             case Tray.Cmd.OpenPanel: OpenPanel(); break;
             case Tray.Cmd.ToggleVisible: pet!.SetVisible(!pet.IsVisible); break;
             case Tray.Cmd.ToggleSleep: if (pet!.IsSleeping) pet.WakeUp(); else pet.SleepNow(); break;
+            case Tray.Cmd.Recap: Phase6.ShowRecapFromMenu(); break;   // PHASE 6
             case Tray.Cmd.Quit: DestroyWindow(hwnd); return;
         }
         Publish();
@@ -431,6 +436,7 @@ internal static class Program
             case PetBridge.WakeMessage:
                 if (bridge?.Drain() == true) Publish();
                 return 0;
+            case Hotkeys.WmHotkey: Phase6.OnHotkey(w); return 0;   // PHASE 6: global shortcuts
             case WM_DESTROY: PostQuitMessage(0); return 0;
         }
         return DefWindowProcW(h, msg, w, l);

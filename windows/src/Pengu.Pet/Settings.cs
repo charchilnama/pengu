@@ -9,7 +9,7 @@ namespace Pengu.Pet;
 /// pengu.posX / posY / visible / roaming). Written atomically (temp file + replace). Unknown or bad values fall back to
 /// the defaults, so a damaged file never stops the pet from starting.
 /// </summary>
-public sealed class Settings
+public sealed partial class Settings   // PHASE 6: partial (sound, music, shortcut and recap prefs live in Settings.Phase6.cs)
 {
     /// <summary>Stored fields of PetPrefs (PetPrefs itself has computed properties, e.g. Clamped, that must not be serialized).</summary>
     public sealed class PrefsData

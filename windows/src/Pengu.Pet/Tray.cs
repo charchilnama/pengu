@@ -17,7 +17,7 @@ public sealed class Tray : IDisposable
     nint icon;
     bool added;
 
-    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Quit = 999 }
+    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Recap = 60 /* PHASE 6 */, Quit = 999 }
 
     public Tray(nint hwnd, nint icon)
     {
@@ -47,11 +47,12 @@ public sealed class Tray : IDisposable
     {
         // Same order as the Mac status menu (items for later phases are added with them).
         nint menu = CreatePopupMenu();
-        AppendMenuW(menu, MF_STRING, (nuint)Cmd.OpenPanel, "Open Pengu Panel...");
+        AppendMenuW(menu, MF_STRING, (nuint)Cmd.OpenPanel, "Open Pengu Panel..." + Phase6.MenuKey(Pengu.Core.Shortcuts.ShortcutAction.OpenPanel));   // PHASE 6: shortcut text
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
-        AppendMenuW(menu, MF_STRING, (nuint)Cmd.ToggleVisible, pet.IsVisible ? "Hide Pengu" : "Show Pengu");
+        AppendMenuW(menu, MF_STRING, (nuint)Cmd.ToggleVisible, (pet.IsVisible ? "Hide Pengu" : "Show Pengu") + Phase6.MenuKey(Pengu.Core.Shortcuts.ShortcutAction.ToggleVisible));   // PHASE 6: shortcut text
         AppendMenuW(menu, MF_STRING | (pet.IsVisible ? 0 : MF_GRAYED), (nuint)Cmd.ToggleSleep, pet.IsSleeping ? "Wake Pengu" : "Put Pengu to Sleep");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        if (settings.Recap.Enabled) { AppendMenuW(menu, MF_STRING, (nuint)Cmd.Recap, "Today's Recap"); AppendMenuW(menu, MF_SEPARATOR, 0, null); }   // PHASE 6
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.Quit, "Quit Pengu");
 
         SetForegroundWindow(owner);   // required so the menu closes when clicking elsewhere

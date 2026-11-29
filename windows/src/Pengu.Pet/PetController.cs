@@ -311,7 +311,8 @@ public sealed class PetController
 
     // MARK: Loop
 
-    Mode Pause(double now) => new Standing(now + PetLogic.PauseDuration(random(), Prefs.Activity) * 1.0 /* PHASE 6: GrooveRoam.pauseFactor */, false);
+    // PHASE 6 (GROOVE): a little more eager to move on while music plays (pauses 20 % shorter; off with the groove pref or Reduce motion).
+    Mode Pause(double now) => new Standing(now + PetLogic.PauseDuration(random(), Prefs.Activity) * GrooveRoam.PauseFactor(Phase6.Grooving, Prefs.ReduceMotion), false);
 
     /// <summary>Loop rate: 60 Hz dragged / falling / flying, 10 Hz asleep, 30 Hz otherwise.</summary>
     public double WantedInterval => mode switch
