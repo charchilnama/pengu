@@ -117,7 +117,13 @@ public static class AgentRawValues
 /// Windows helper reports; the field names are kept from the payload.)</summary>
 public sealed record SessionHost(
     string? BundleId = null, string? TermProgram = null, string? TermSessionId = null,
-    string? ItermSessionId = null, string? Tty = null);
+    string? ItermSessionId = null, string? Tty = null,
+    // Windows (pengu_env from the Windows helper): the nearest ancestor process with a visible top-level window
+    // (Windows Terminal, VS Code, the Claude app, a console host...) and Windows Terminal's WT_SESSION.
+    long? WindowHandle = null, int? WindowPid = null, string? WindowProcess = null, string? WtSession = null)
+{
+    public bool CanJump => WindowHandle is > 0 && WindowPid is > 0;
+}
 
 public enum AgentStepKind { Read, Edit, Write, Run, Search, Web, Task, Other }
 

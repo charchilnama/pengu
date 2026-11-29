@@ -263,7 +263,8 @@ public sealed class SessionStore
 
     static SessionHost Merged(SessionHost a, SessionHost b) =>
         new(b.BundleId ?? a.BundleId, b.TermProgram ?? a.TermProgram, b.TermSessionId ?? a.TermSessionId,
-            b.ItermSessionId ?? a.ItermSessionId, b.Tty ?? a.Tty);
+            b.ItermSessionId ?? a.ItermSessionId, b.Tty ?? a.Tty,
+            b.WindowHandle ?? a.WindowHandle, b.WindowPid ?? a.WindowPid, b.WindowProcess ?? a.WindowProcess, b.WtSession ?? a.WtSession);
 
     static string Short(Guid id) => id.ToString().ToUpperInvariant()[..8];
 }

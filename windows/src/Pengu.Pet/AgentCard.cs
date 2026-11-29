@@ -12,14 +12,14 @@ namespace Pengu.Pet;
 
 /// <summary>Immutable view of the session store for the card (built on the pet thread).</summary>
 public sealed record CardSession(string Id, AgentKind Agent, string Project, SessionPhase Phase, string? LastStep,
-                                 DateTimeOffset UpdatedAt, string? FinalMessage);
+                                 DateTimeOffset UpdatedAt, string? FinalMessage, bool CanJump);
 
 public sealed record CardSnapshot(IReadOnlyList<CardSession> Sessions, IReadOnlyList<PermissionRequest> Permissions,
                                   IReadOnlyList<QuestionRequest> Questions, SessionPhase? Attention, int AttentionSeq)
 {
     public static CardSnapshot From(SessionStore s, SessionPhase? attention, int seq) => new(
         s.Sessions.Select(x => new CardSession(x.Id, x.Agent, x.Project, x.Phase, x.Steps.Count > 0 ? x.Steps[^1].Title : null,
-                                               x.UpdatedAt, x.FinalMessage)).ToList(),
+                                               x.UpdatedAt, x.FinalMessage, x.Host.CanJump)).ToList(),
         s.PendingPermissions.ToList(), s.PendingQuestions.ToList(), attention, seq);
 
     public int PendingCount => Permissions.Count + Questions.Count;
@@ -63,6 +63,12 @@ internal static class AgentCard
 
     /// <summary>Read by the pet thread: the pet stands still while the card is open (Mac).</summary>
     public static volatile bool IsShown;
+
+    /// <summary>The latest store snapshot (WinUI thread), for the panel's Agents page.</summary>
+    public static CardSnapshot Current => snap;
+
+    /// <summary>Runs a session-store action on the pet thread (WinUI thread callers).</summary>
+    public static void StoreAction(Action<SessionStore> a) => onStore?.Invoke(a);
 
     public static void Init(PetBridge b, Action<Action<SessionStore>> storeAction) { bridge = b; onStore = storeAction; }
 
@@ -495,12 +501,24 @@ internal static class AgentCard
 
     static UIElement FinishedView(CardSession s)
     {
-        var sp = Card($"{AgentName(s.Agent)} finished", s.Project, "", showMore: false);
-        var text = string.IsNullOrWhiteSpace(s.FinalMessage) ? "Done." : s.FinalMessage!.Trim();
-        var lines = text.Split('\n');
-        if (lines.Length > 8) text = string.Join('\n', lines.Take(8)) + "\n…";
-        sp.Children.Add(new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, MaxLines = 9 });
-        sp.Children.Add(Link("Show all agents", () => { finishedSessionId = null; viewKey = ""; closeAt = DateTimeOffset.Now.AddSeconds(IdleClose); Render(); }));
+        // Mac: FinishedCard ("<project> finished", agent as subtitle, final message, Dismiss + Open terminal).
+        var sp = Card($"{s.Project} finished", AgentName(s.Agent), "", showMore: false);
+        if (!string.IsNullOrWhiteSpace(s.FinalMessage))
+        {
+            var text = s.FinalMessage!.Trim();
+            var lines = text.Split('\n');
+            if (lines.Length > 8) text = string.Join('\n', lines.Take(8)) + "\n…";
+            sp.Children.Add(new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, MaxLines = 9 });
+        }
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(ActionButton("Dismiss", false, false, () =>
+        {
+            Store(st => st.DismissFinished(s.Id));
+            finishedSessionId = null;
+            Hide();
+        }));
+        if (s.CanJump) buttons.Children.Add(ActionButton("Open terminal", true, false, () => Store(st => st.JumpToTerminal(s.Id))));
+        sp.Children.Add(buttons);
         return sp;
     }
 
@@ -525,6 +543,13 @@ internal static class AgentCard
             var left = new StackPanel { Spacing = 2 };
             left.Children.Add(new TextBlock { Text = $"{s.Project}  ·  {AgentName(s.Agent)}", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             left.Children.Add(new TextBlock { Text = s.LastStep ?? "No activity yet", FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("TextFillColorSecondaryBrush") });
+            if (s.CanJump)
+            {
+                string id = s.Id;
+                var open = Link("Open terminal", () => Store(st => st.JumpToTerminal(id)));
+                open.FontSize = 11.5;
+                left.Children.Add(open);
+            }
             g.Children.Add(left);
             var chip = new StackPanel { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right };
             chip.Children.Add(new Border

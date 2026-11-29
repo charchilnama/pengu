@@ -282,7 +282,9 @@ public sealed class AgentEventRouter : IHookMessageHandler
     public static SessionHost Host(JsonObject env)
     {
         string? S(string k) => AgentJson.Str(env, k) is { Length: > 0 } v ? v : null;
-        return new SessionHost(S("bundle_id"), S("term_program"), S("term_session_id"), S("iterm_session_id"), S("tty"));
+        static long? L(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var x) ? x : null;
+        return new SessionHost(S("bundle_id"), S("term_program"), S("term_session_id"), S("iterm_session_id"), S("tty"),
+                               L(env["window_handle"]), L(env["window_pid"]) is long p ? (int)p : null, S("window_process"), S("wt_session"));
     }
 
     /// <summary>Which tool kinds make the pet type (edits and shell runs); everything else only counts as activity.</summary>

@@ -35,7 +35,8 @@ internal sealed class AgentHost : IHookResponder, IDisposable
         Store.Attention += pet.AgentAttention;
         Store.Attention += phase => { lastAttention = phase; attentionSeq++; cardDirtyAt = clock(); };
         Store.Changed += () => { changedAt = clock(); if (cardDirtyAt < 0) cardDirtyAt = clock(); };
-        Store.JumpToTerminalHandler = _ => { };   // terminal jump: later in phase 3
+        Store.JumpToTerminalHandler = host =>
+            Console.WriteLine($"\nagents: open terminal ({host.WindowProcess ?? "?"}): {Pengu.Platform.Agents.TerminalJump.Jump(host)}");
         AgentCard.Init(bridge, action => bridge.Post(() => action(Store)));
         Store.Log = s => Console.WriteLine($"\nagents: {s}");
     }

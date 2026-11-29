@@ -377,73 +377,204 @@ internal sealed class PanelWindow
 
     // ---- Agents (Mac: AgentsPage + SetupWindow): connect Claude Code with a preview of the exact change ----
 
+    /// <summary>One change ready to show and apply (the three installers share this shape).</summary>
+    sealed record Prepared(bool HasChanges, bool WillCreateFile, IReadOnlyList<Pengu.Platform.Agents.ClaudeHookInstaller.DiffLine> Diff,
+                           Func<Pengu.Platform.Agents.ClaudeHookInstaller.ApplyResult> Apply);
+
+    /// <summary>An agent Pengu can connect (Mac: Connector).</summary>
+    sealed record Connector(string Name, string FileName, string Path,
+                            Func<(Pengu.Platform.Agents.ClaudeHookInstaller.Status Status, List<string> Warnings)> Report,
+                            Func<Pengu.Platform.Agents.ClaudeHookInstaller.Action, Prepared> Prepare, string Note);
+
+    static Connector ClaudeConnector()
+    {
+        var i = Pengu.Platform.Agents.ClaudeHookInstaller.Standard(Program.BundledHelperPath());
+        return new Connector("Claude Code", "settings.json", i.SettingsPath, () =>
+        {
+            var r = i.GetReport();
+            var w = new List<string>();
+            if (r.CoucouPresent) w.Add("Coucou is also connected: approvals may be asked twice. Use one app at a time.");
+            return (r.Status, w);
+        }, a => { var p = i.MakePreview(a); return new Prepared(p.HasChanges, p.WillCreateFile, p.Diff, () => i.Apply(p)); },
+        "Claude Code sessions started after connecting (terminal, IDE or the Claude desktop app) report to Pengu.");
+    }
+
+    static Connector CodexConnector()
+    {
+        var i = Pengu.Platform.Agents.Codex.CodexInstaller.Standard(Program.BundledHelperPath());
+        bool installed = OnPath("codex");
+        return new Connector("Codex", "hooks.json", i.HooksPath, () =>
+        {
+            var r = i.GetReport();
+            var w = new List<string>();
+            if (!installed) w.Add("Codex was not found on this PC (no 'codex' command). The Windows hook form for Codex is not verified yet.");
+            if (r.HooksDisabledInConfig) w.Add("Codex's config.toml turns hooks off, so Codex will not run them.");
+            if (r.UnreviewedCount > 0) w.Add($"{r.UnreviewedCount} hook(s) still need to be trusted in Codex's /hooks screen.");
+            foreach (var d in r.DuplicateSources) w.Add($"Pengu's hook is also set in {d}: events would arrive twice.");
+            return (r.Status, w);
+        }, a => { var p = i.MakePreview(a); return new Prepared(p.HasChanges, p.WillCreateFile, p.Diff, () => i.Apply(p)); },
+        "After connecting, trust the new hooks once in Codex's /hooks screen.");
+    }
+
+    Connector AntigravityConnector(bool approvals)
+    {
+        var i = Pengu.Platform.Agents.Antigravity.AntigravityInstaller.Standard(Program.BundledHelperPath(), approvals);
+        return new Connector("Antigravity", "hooks.json", i.HooksPath, () =>
+        {
+            var r = i.GetReport();
+            var w = new List<string>();
+            if (r.Disabled) w.Add("Hooks are disabled in this hooks.json, so agy will not run them.");
+            if (r.CoucouPresent) w.Add("Coucou is also connected: approvals may be asked twice. Use one app at a time.");
+            foreach (var d in r.DuplicateSources) w.Add($"Pengu's hook is also set in {d}: events would arrive twice.");
+            return (r.Status, w);
+        }, a => { var p = i.MakePreview(a); return new Prepared(p.HasChanges, p.WillCreateFile, p.Diff, () => i.Apply(p)); },
+        "The Windows hook form for agy is being verified on this PC.");
+    }
+
+    static bool OnPath(string exe) =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Any(d => File.Exists(System.IO.Path.Combine(d.Trim(), exe + ".exe")) || File.Exists(System.IO.Path.Combine(d.Trim(), exe + ".cmd")));
+
+    static string StatusText(Pengu.Platform.Agents.ClaudeHookInstaller.Status s) => s switch
+    {
+        Pengu.Platform.Agents.ClaudeHookInstaller.Status.Connected => "Connected: Pengu receives its events.",
+        Pengu.Platform.Agents.ClaudeHookInstaller.Status.NeedsUpdate => "Connected, but the hooks need an update.",
+        _ => "Not connected.",
+    };
+
     void BuildAgents(StackPanel page)
     {
-        Header(page, "Agents", "Connect your AI coding agents so Pengu can show what they do and answer their questions.");
-        var installer = Pengu.Platform.Agents.ClaudeHookInstaller.Standard(Program.BundledHelperPath());
-        var g = Group(page, "Claude Code", caption:
-            "Connecting adds Pengu's hooks to Claude Code's settings.json (only entries for pengu-hook; everything else is kept, " +
-            "and a dated backup is made first). Claude Code sessions started after that, in a terminal, an IDE or the Claude desktop " +
-            "app, send their events to Pengu, and permission requests and questions also appear on Pengu's card. If Pengu is not " +
-            "running, Claude Code works exactly as before.");
-        var status = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        var paths = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush"),
-            Text = $"Settings: {installer.SettingsPath}\nHelper: {installer.StableHelperPath}" };
-        var warn = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xC0, 0x6A, 0x00)) };
+        Header(page, "Agents", "Pengu watches your AI coding agents and asks you here when they need something.");
+        AgentSection(page, () => ClaudeConnector(), null);
+        AgentSection(page, () => CodexConnector(), null);
+        // Antigravity: agy has no permission-request event, so approvals are opt-in gating of PreToolUse (Mac: same).
+        bool approvals;
+        try { approvals = Pengu.Platform.Agents.Antigravity.AntigravityInstaller.Standard(Program.BundledHelperPath()).GetReport().ApprovalsEnabled; }
+        catch { approvals = false; }
+        var approve = new ToggleSwitch { OnContent = "Approve from Pengu (opt-in)", OffContent = "Approve from Pengu (opt-in)", IsOn = approvals };
+        AgentSection(page, () => AntigravityConnector(approve.IsOn), approve,
+            "agy has no permission-request event, so Pengu would gate shell commands and file edits itself: Allow runs the tool " +
+            "without agy's own prompt, even in auto mode. Off = watch only. Changing this needs an Update.");
+
+        // Waiting requests and sessions (Mac: the two groups below the connectors).
+        var waiting = Group(page);
+        var waitText = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var open = new Button { Content = "Open agent card" };
+        open.Click += (_, _) => AgentCard.Toggle();
+        var release = new Button { Content = "Release waiting requests" };
+        ToolTipService.SetToolTip(release, "Hands every waiting request back to the agent's own prompt in the terminal");
+        release.Click += (_, _) =>
+        {
+            var s = AgentCard.Current;
+            var ids = s.Permissions.Select(p => p.Id).Concat(s.Questions.Select(q => q.Id)).ToList();
+            AgentCard.StoreAction(st => { foreach (var id in ids) st.ReplyInTerminal(id); });
+        };
+        row.Children.Add(open);
+        row.Children.Add(release);
+        Add(waiting, waitText);
+        Add(waiting, row);
+        refreshers.Add(_ =>
+        {
+            int n = AgentCard.Current.PendingCount;
+            waitText.Text = n > 0 ? $"{n} waiting for you" : "Nothing waiting";
+            release.IsEnabled = n > 0;
+        });
+
+        var sessions = Group(page, "Sessions");
+        var list = new StackPanel { Spacing = 6 };
+        Add(sessions, list);
+        string lastKey = "";
+        refreshers.Add(_ =>
+        {
+            var ss = AgentCard.Current.Sessions;
+            string key = string.Join("|", ss.Select(x => x.Id + x.Phase + x.LastStep));
+            if (key == lastKey) return;
+            lastKey = key;
+            list.Children.Clear();
+            if (ss.Count == 0) { list.Children.Add(new TextBlock { Text = "No agents running.", Foreground = Res("TextFillColorSecondaryBrush") }); return; }
+            foreach (var x in ss)
+            {
+                var g = new Grid { ColumnSpacing = 10 };
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var left = new StackPanel();
+                left.Children.Add(new TextBlock { Text = $"{x.Project}  ·  {AgentCard.AgentName(x.Agent)}", FontWeight = Microsoft.UI.Text.FontWeights.Medium });
+                left.Children.Add(new TextBlock { Text = x.LastStep ?? "", FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("TextFillColorSecondaryBrush") });
+                g.Children.Add(left);
+                var phase = new TextBlock { Text = x.Phase.RawValue(), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("TextFillColorSecondaryBrush") };
+                Grid.SetColumn(phase, 1);
+                g.Children.Add(phase);
+                var jump = new Button { Content = "Jump to terminal", FontSize = 12, IsEnabled = x.CanJump };
+                string id = x.Id;
+                jump.Click += (_, _) => AgentCard.StoreAction(st => st.JumpToTerminal(id));
+                Grid.SetColumn(jump, 2);
+                g.Children.Add(jump);
+                list.Children.Add(g);
+            }
+        });
+    }
+
+    /// <summary>One connector group: status, file, warnings, Connect / Review, Disconnect (Mac: connectorGroup + SetupWindow).</summary>
+    void AgentSection(StackPanel page, Func<Connector> make, ToggleSwitch? option, string? optionHelp = null)
+    {
+        var c = make();
+        var g = Group(page, c.Name, caption:
+            $"Connecting adds hooks to {c.Path}. You see a preview first, a dated backup is made, and nothing is written until you click Connect. {c.Note}");
+        var status = new TextBlock { Foreground = Res("TextFillColorSecondaryBrush") };
+        var warn = new StackPanel { Spacing = 2 };
         var connect = new Button { Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         var disconnect = new Button { Content = "Disconnect..." };
         var result = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
         void Refresh()
         {
+            var cur = make();
+            warn.Children.Clear();
             try
             {
-                var r = installer.GetReport();
-                status.Text = r.Status switch
-                {
-                    Pengu.Platform.Agents.ClaudeHookInstaller.Status.Connected => "Connected",
-                    Pengu.Platform.Agents.ClaudeHookInstaller.Status.NeedsUpdate => "Connected, needs an update",
-                    _ => "Not connected",
-                };
-                connect.Content = r.Status == Pengu.Platform.Agents.ClaudeHookInstaller.Status.NotConnected ? "Connect..." : "Update...";
-                connect.IsEnabled = r.Status != Pengu.Platform.Agents.ClaudeHookInstaller.Status.Connected;
-                disconnect.IsEnabled = r.Status != Pengu.Platform.Agents.ClaudeHookInstaller.Status.NotConnected;
-                warn.Text = r.CoucouPresent ? "Coucou's hooks are also installed. Pengu never changes them, but both apps will react to Claude Code." : "";
-                warn.Visibility = r.CoucouPresent ? Visibility.Visible : Visibility.Collapsed;
+                var (st, warnings) = cur.Report();
+                status.Text = StatusText(st);
+                connect.Content = st == Pengu.Platform.Agents.ClaudeHookInstaller.Status.NotConnected ? $"Connect {cur.Name}..." : "Review hooks...";
+                disconnect.IsEnabled = st != Pengu.Platform.Agents.ClaudeHookInstaller.Status.NotConnected;
+                foreach (var w in warnings)
+                    warn.Children.Add(new TextBlock { Text = w, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xC0, 0x6A, 0x00)) });
             }
             catch (Exception e)
             {
-                status.Text = "Can't read the settings";
-                warn.Text = e.Message; warn.Visibility = Visibility.Visible;
+                status.Text = "Can't read " + cur.FileName;
+                warn.Children.Add(new TextBlock { Text = e.Message, FontSize = 12, TextWrapping = TextWrapping.Wrap });
                 connect.IsEnabled = disconnect.IsEnabled = false;
             }
         }
-        connect.Click += async (_, _) => await RunInstaller(installer, Pengu.Platform.Agents.ClaudeHookInstaller.Action.Install, result, Refresh);
-        disconnect.Click += async (_, _) => await RunInstaller(installer, Pengu.Platform.Agents.ClaudeHookInstaller.Action.Uninstall, result, Refresh);
+        connect.Click += async (_, _) => await RunInstaller(make(), Pengu.Platform.Agents.ClaudeHookInstaller.Action.Install, result, Refresh);
+        disconnect.Click += async (_, _) => await RunInstaller(make(), Pengu.Platform.Agents.ClaudeHookInstaller.Action.Uninstall, result, Refresh);
         Add(g, status);
-        Add(g, paths);
         Add(g, warn);
+        if (option != null)
+        {
+            option.Toggled += (_, _) => Refresh();
+            Add(g, option);
+            if (optionHelp != null) Add(g, new TextBlock { Text = optionHelp, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush") });
+        }
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(connect);
         row.Children.Add(disconnect);
         Add(g, row);
         Add(g, result);
         Refresh();
-
-        var later = Group(page, "Codex and Antigravity");
-        Add(later, new TextBlock { Text = "Coming next: Pengu will connect these the same way once Claude Code works on Windows.", TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush") });
     }
 
     /// <summary>Preview dialog with the exact change, then apply on "Connect" / "Disconnect" (Mac: SetupWindow).</summary>
-    async Task RunInstaller(Pengu.Platform.Agents.ClaudeHookInstaller installer, Pengu.Platform.Agents.ClaudeHookInstaller.Action action,
-                            TextBlock result, Action refresh)
+    async Task RunInstaller(Connector c, Pengu.Platform.Agents.ClaudeHookInstaller.Action action, TextBlock result, Action refresh)
     {
         bool install = action == Pengu.Platform.Agents.ClaudeHookInstaller.Action.Install;
-        Pengu.Platform.Agents.ClaudeHookInstaller.Preview pv;
-        try { pv = installer.MakePreview(action); }
+        Prepared pv;
+        try { pv = c.Prepare(action); }
         catch (Exception e) { result.Text = e.Message; return; }
         if (!pv.HasChanges)
         {
-            if (!install) installer.Apply(pv);
+            if (!install) { try { pv.Apply(); } catch { } }
             result.Text = install ? "Already up to date. Nothing was written." : "Nothing to remove.";
             refresh();
             return;
@@ -464,11 +595,12 @@ internal sealed class PanelWindow
         body.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Text = (install
-                ? (pv.WillCreateFile ? $"Pengu will create {installer.SettingsPath} with its hooks, and copy the helper to {installer.StableHelperPath}."
-                                     : $"Pengu will change {installer.SettingsPath} as shown below. A dated backup is made first.")
-                : $"Pengu will remove its own hook entries from {installer.SettingsPath} as shown below. A dated backup is made first.")
-                + (install ? " Claude Code sessions started after this will report to Pengu." : ""),
+            // Mac: SetupWindow wording.
+            Text = install
+                ? (pv.WillCreateFile
+                    ? $"{c.FileName} does not exist yet. Pengu will create it ({c.Path}) with only its hooks, so it can show what your agents are doing and ask you about permissions."
+                    : $"Pengu will add hooks to {c.FileName} ({c.Path}) so it can see what {c.Name} is doing and show permission requests. Your other settings and hooks are kept. A dated backup is made first, and nothing is written until you confirm below.")
+                : $"Pengu will remove only its own hook entries (commands containing \"pengu-hook\"). Everything else in {c.FileName} stays as it is. A dated backup is made first. The helper copy in %LOCALAPPDATA%\\Pengu\\bin is removed too when no other agent still uses it.",
         });
         body.Children.Add(new Border
         {
@@ -478,7 +610,7 @@ internal sealed class PanelWindow
         var dialog = new ContentDialog
         {
             XamlRoot = win.Content.XamlRoot,
-            Title = install ? "Connect Claude Code" : "Disconnect Claude Code",
+            Title = install ? $"Connect {c.Name}" : $"Disconnect {c.Name}",
             Content = body,
             PrimaryButtonText = install ? "Connect" : "Disconnect",
             CloseButtonText = "Cancel",
@@ -487,11 +619,11 @@ internal sealed class PanelWindow
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) { result.Text = "Cancelled. Nothing was written."; return; }
         try
         {
-            var r = installer.Apply(pv);
+            var r = pv.Apply();
             result.Text = (install ? "Connected." : "Disconnected.")
-                + (r.Backup != null ? $" Backup: {r.Backup}" : r.CreatedFile ? " (settings.json was created)" : "")
-                + (install ? " Start a new Claude Code session to use it." : "");
-            Console.WriteLine($"\nagents: Claude Code {(install ? "connected" : "disconnected")}; backup {r.Backup ?? "none"}");
+                + (r.Backup != null ? $" Backup: {r.Backup}" : r.CreatedFile ? $" ({c.FileName} was created)" : "")
+                + (install ? $" Start a new {c.Name} session to use it." : "");
+            Console.WriteLine($"\nagents: {c.Name} {(install ? "connected" : "disconnected")}; backup {r.Backup ?? "none"}");
         }
         catch (Exception e) { result.Text = e.Message; }
         refresh();
