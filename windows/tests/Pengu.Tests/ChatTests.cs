@@ -210,6 +210,46 @@ public class ChatLogicTests
     }
 }
 
+public class DropOutlineTests
+{
+    [Fact]
+    public void OutlineMatchesTheMacLook()
+    {
+        int w = 200, h = 240;
+        double s = 1.25;
+        var px = DropOutline.Render(w, h, s, (0, 120, 212));
+        byte A(int x, int y) => px[(y * w + x) * 4 + 3];
+        Assert.Equal(0, A(0, 0));                                   // outside the inset: transparent
+        Assert.Equal(0, A(2, h / 2));
+        Assert.InRange(A(w / 2, h / 2), 24, 28);                    // 10 % fill inside
+        Assert.Equal(0, A(8, 8));                                   // the rounded corner leaves the corner clear
+        // Along the left edge (x at the inset, the stroke's centre) dashes and gaps alternate.
+        int sx = (int)(DropOutline.Inset * s);
+        var edge = Enumerable.Range(60, 100).Select(y => A(sx, y)).ToList();
+        Assert.True(edge.Max() >= 200, $"stroke alpha {edge.Max()}");   // 90 % stroke (anti-aliased)
+        Assert.True(edge.Min() <= 40, $"gap alpha {edge.Min()}");       // gaps show only the fill
+        // Premultiplied: no colour channel above alpha.
+        for (int i = 0; i < px.Length; i += 4) Assert.True(px[i] <= px[i + 3] && px[i + 1] <= px[i + 3] && px[i + 2] <= px[i + 3]);
+        Assert.Empty(DropOutline.Render(0, 10, 1, (1, 2, 3)));
+    }
+
+    [Fact]
+    public void ArcLengthRunsClockwiseAroundTheEdge()
+    {
+        double ax = 50, ay = 80, r = 10;
+        var top = DropOutline.DistanceAndArc(0, -(ay + r), ax, ay, r);
+        Assert.Equal(0, top.Distance, 6);
+        Assert.Equal(ax, top.Arc, 6);                               // middle of the top edge
+        var right = DropOutline.DistanceAndArc(ax + r + 3, 0, ax, ay, r);
+        Assert.Equal(3, right.Distance, 6);
+        Assert.Equal(2 * ax + Math.PI / 2 * r + ay, right.Arc, 6);
+        Assert.True(DropOutline.DistanceAndArc(0, 0, ax, ay, r).Distance < 0);
+        double perimeter = 4 * ax + 4 * ay + 2 * Math.PI * r;
+        var nearEnd = DropOutline.DistanceAndArc(-(ax + r), -ay + 0.01, ax, ay, r);   // left edge, just below the top-left arc
+        Assert.InRange(nearEnd.Arc, perimeter - Math.PI / 2 * r - 0.1, perimeter - Math.PI / 2 * r);
+    }
+}
+
 /// <summary>The real ClaudeRunner against fake-claude.exe (tests/FakeClaude): a real child process, real pipes.</summary>
 public class ClaudeRunnerTests
 {

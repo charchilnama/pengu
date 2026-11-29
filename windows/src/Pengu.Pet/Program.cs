@@ -242,6 +242,7 @@ internal static class Program
         agents = new AgentHost(bridge, pet, brain, () => clock.Elapsed.TotalSeconds);
         agents.Start();
         ChatCard.Init(bridge, settings.Chat, p => bridge.Post(() => { settings.Chat = p; settings.Save(); }));   // PHASE 4
+        FileDrop.Attach(hwnd, pet);   // PHASE 4: drop files on Pengu -> chat box
         if (settings.OpenPanelAtLaunch || args.Contains("--panel")) OpenPanel();
         if (!quiet)
             Console.WriteLine($"Pengu: {desc}, dpi {dpi}, window {pxW}x{pxH} px, MSAA x{surface.Samples}, settings {Settings.FilePath}. " +
