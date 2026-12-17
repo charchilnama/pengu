@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-// OutfitMeshes: the 9 wardrobe items as real 3D meshes in the penguin's rest-world space (see MeshKit, BodyTable).
+// OutfitMeshes: the 10 wardrobe items as real 3D meshes in the penguin's rest-world space (see MeshKit, BodyTable).
 // Pure geometry: no Metal. The renderer (OutfitRenderer) uploads each item once into static buffers and only changes
 // matrices per frame. Look = the approved vector items (tools/brainlab/out/proto/outfits/items.png), same palette.
 
@@ -84,7 +84,7 @@ enum Fit {
 // MARK: builders
 
 enum OutfitMeshes {
-    static let ids = ["beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack"]
+    static let ids = ["beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack", "hairbow"]
 
     static func build(_ id: String) -> OutfitModel? {
         switch id {
@@ -97,6 +97,7 @@ enum OutfitMeshes {
         case "scarf": return scarf()
         case "bowtie": return bowTie()
         case "backpack": return backpack()
+        case "hairbow": return hairBow()
         default: return nil
         }
     }
@@ -389,6 +390,38 @@ enum OutfitMeshes {
         ms += strapMeshes
         ms.append(neck(chest, brown))
         return OutfitModel(id: "backpack", parts: [part(ms), part([neck(buckle, S(.metal, 0xC9CED6))])], anchor: SIMD3(0, 0.8, -0.7))
+    }
+
+    // 10. hair bow ----------------------------------------------------------------------------------------------------
+    /// A small pink ribbon bow perched on the top-side of the head (toward the penguin's left ear), tilted a little.
+    /// Low on purpose (it barely rises above the fur), so it does not need a hit-area box.
+    static func hairBow() -> OutfitModel {
+        let pink: UInt32 = 0xFFF2F6, deep: UInt32 = 0xE0457F   // cream bow, rose knot: shows on black and on pink fur
+        // local frame: wings along x, face toward +z, origin = knot centre
+        func wing(_ s: Float) -> OMesh {
+            let e: Float = 0.62
+            func sp(_ x: Float) -> Float { (x < 0 ? -1 : 1) * pow(abs(x), e) }
+            let m = MeshKit.surface(nu: 32, nv: 22) { u, v in
+                let a = (u - 0.5) * 2 * .pi, b = (v - 0.5) * .pi
+                var p = SIMD3(0.27 * sp(cos(b)) * sp(sin(a)), 0.20 * sp(sin(b)), 0.065 * sp(cos(b)) * sp(cos(a)))
+                let k = min(1, abs(p.x) / 0.2)
+                p.y *= 0.28 + 0.72 * k
+                p.z *= 0.65 + 0.55 * k
+                return SIMD3(p.x + 0.26 * s, p.y, p.z)
+            }
+            return MeshKit.outward(m, from: SIMD3(0.26 * s, 0, -0.1))
+        }
+        func tail(_ s: Float) -> OMesh {
+            let pts: [SIMD3<Float>] = [SIMD3(0.02 * s, -0.03, -0.01), SIMD3(0.07 * s, -0.14, -0.03), SIMD3(0.14 * s, -0.25, -0.05), SIMD3(0.19 * s, -0.33, -0.06)]
+            return MeshKit.tube(pts, segs: 6, steps: 16, up: SIMD3(0, 0, 1), radius: { t in SIMD2(0.055 - 0.012 * t, 0.014) })
+        }
+        let knot = MeshKit.ellipsoid(centre: SIMD3(0, 0, 0.01), radii: SIMD3(0.09, 0.105, 0.08), segs: 18, rings: 12)
+        let c = SIMD3<Float>(0.50, 2.72, Fit.ring(2.70, pad: 0).cz + 0.10)
+        let place = translation(c) * float4x4(simd_quatf(angle: -0.38, axis: SIMD3(0, 0, 1))) * float4x4(simd_quatf(angle: -0.16, axis: SIMD3(1, 0, 0))) * float4x4(diagonal: SIMD4(1.45, 1.45, 1.45, 1))
+        let satin = S(.satin, pink, hex2: 0xF07AA6, pattern: .dots, count: 3.2)
+        let ms = [head(wing(-1), satin), head(wing(1), satin), head(tail(-1), S(.satin, pink)), head(tail(1), S(.satin, pink)),
+                  head(knot, S(.satin, deep))].map { $0.transformed(place) }
+        return OutfitModel(id: "hairbow", parts: [part(ms, sway: .tie, pivot: c)], anchor: c)
     }
 }
 

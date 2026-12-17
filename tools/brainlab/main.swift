@@ -74,6 +74,13 @@ let baseScenarios: [Scenario] = [
         var m = still(); m.walking = t > 0.2; m.direction = 1; m.speed = 60; return m }),
     Scenario(name: "walk-left", duration: 3, frames: evenly(0.3, 2.9, 9), motion: { t in
         var m = still(); m.walking = t > 0.2; m.direction = -1; m.speed = 60; return m }),
+    // couple personalities (brain.personality is set from the -him / -her suffix in the run loop)
+    Scenario(name: "walk-him", duration: 3, frames: evenly(0.3, 2.9, 9), motion: { t in
+        var m = still(); m.walking = t > 0.2; m.direction = 1; m.speed = 60; return m }),
+    Scenario(name: "walk-her", duration: 3, frames: evenly(0.3, 2.9, 9), motion: { t in
+        var m = still(); m.walking = t > 0.2; m.direction = 1; m.speed = 60; return m }),
+    Scenario(name: "idle-him", duration: 1.5, frames: [0.8, 1.4], motion: { _ in still() }),
+    Scenario(name: "idle-her", duration: 1.5, frames: [0.8, 1.4], motion: { _ in still() }),
     Scenario(name: "walk-stop", duration: 3, frames: [0.5, 1.0, 1.4, 1.6, 1.7, 1.8, 1.9, 2.1, 2.6], motion: { t in
         var m = still(); m.walking = t < 1.5; m.direction = 1; m.speed = 60; return m }),
     Scenario(name: "hop", duration: 2, frames: evenly(0.2, 1.5, 10), motion: { t in
@@ -127,7 +134,7 @@ func reactionScenario(_ r: any PetReaction.Type) -> Scenario {
     let events: [(Double, PetEvent)] = [(0.3, PetEvent.react(r.name))]
     return Scenario(name: name, duration: total, frames: frames, motion: { _ in cursorFar() }, events: events)
 }
-let reactionScenarios: [Scenario] = ReactionCatalog.all.map { reactionScenario($0) }
+let reactionScenarios: [Scenario] = (ReactionCatalog.all + CoupleClips.all).map { reactionScenario($0) }
 let scenarios: [Scenario] = baseScenarios + reactionScenarios
 
 func strip(_ imgs: [CGImage], lifts: [Double], label: String) -> CGImage {
@@ -214,6 +221,7 @@ if want.contains("sprite-demo") {
 MainActor.assumeIsolated {
     for sc in scenarios where want.isEmpty || want.contains(sc.name) {
         let brain = PenguinBrain(renderer: renderer)
+        if sc.name.hasSuffix("-him") { brain.personality = .him } else if sc.name.hasSuffix("-her") { brain.personality = .her }
         if sc.name.hasPrefix("micro") { brain.idleReactionsBlocked = true; brain.automaticReactions = false }
         var imgs: [CGImage] = [], lifts: [Double] = []
         var t = 0.0, evI = 0, fI = 0

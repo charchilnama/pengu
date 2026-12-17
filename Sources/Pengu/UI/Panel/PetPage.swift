@@ -12,6 +12,7 @@ struct PetPage: View {
                     PanelGroup {
                         Toggle("Show Pengu on the desktop", isOn: Binding(get: { pet.isVisible }, set: { pet.setVisible($0) }))
                         Toggle("Roam around (walk along the bottom of the screen)", isOn: Binding(get: { pet.roamingEnabled }, set: { pet.roamingEnabled = $0 }))
+                        Toggle("A penguin on every screen (when more than one display is connected)", isOn: Binding(get: { pet.perScreenEnabled }, set: { pet.perScreenEnabled = $0 }))
                         HStack {
                             Text("Fall asleep")
                             Picker("", selection: $settings.sleepAfterMinutes) {
@@ -23,6 +24,7 @@ struct PetPage: View {
                         Text("Takes effect the next time Pengu wakes up. Pengu only dozes off when you are not near it.")
                             .font(.system(size: 11.5)).foregroundStyle(.tertiary)
                     }
+                    CoupleSection()
                     PetSizeSection()
                     OutfitSection()   // Wardrobe (outfits)
                     PetBehaviourSection()

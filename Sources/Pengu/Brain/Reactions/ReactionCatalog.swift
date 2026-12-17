@@ -17,5 +17,7 @@ enum ReactionCatalog {
         SurprisedReaction.self,
     ]
 
-    static func named(_ name: String) -> (any PetReaction.Type)? { all.first { $0.name == name } }
+    static func named(_ name: String) -> (any PetReaction.Type)? {
+        all.first { $0.name == name } ?? CoupleClips.all.first { $0.name == name }
+    }
 }

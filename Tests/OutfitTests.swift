@@ -23,9 +23,9 @@ func freshDefaults() -> UserDefaults {
 
 @MainActor func testCatalogAndSlots() {
     let ids = OutfitLogic.catalog.map(\.id)
-    check(ids.count == 9 && Set(ids).count == 9, "9 unique items")
-    check(Set(ids) == ["beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack"], "catalog ids")
-    check(OutfitLogic.items(in: .head).map(\.id) == ["beanie", "partyhat", "tophat", "headphones"], "head slot shares hats and headphones")
+    check(ids.count == 10 && Set(ids).count == 10, "10 unique items")
+    check(Set(ids) == ["beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack", "hairbow"], "catalog ids")
+    check(OutfitLogic.items(in: .head).map(\.id) == ["beanie", "partyhat", "tophat", "headphones", "hairbow"], "head slot shares hats and headphones")
     check(OutfitLogic.items(in: .face).count == 2 && OutfitLogic.items(in: .neck).count == 2 && OutfitLogic.items(in: .back).count == 1, "slot sizes")
     check(OutfitLogic.item("scarf")?.layers == [.behind, .front] && OutfitLogic.item("backpack")?.layers == [.behind, .front], "thumbnail layers (2D art only)")
     check(Set(OutfitMeshes.ids) == Set(ids), "every catalog item has a 3D mesh and vice versa")
@@ -95,7 +95,7 @@ func freshDefaults() -> UserDefaults {
         check(r.hasItems, "random is never empty (seed \(seed))")
         for (slot, id) in r.worn { check(OutfitLogic.item(id)?.slot == slot, "random item in the right slot"); seen.insert(id) }
     }
-    check(seen.count == 9, "every item reachable by random: \(seen.count)")
+    check(seen.count == 10, "every item reachable by random: \(seen.count)")
     // forced empty roll still returns one item
     var z = Seq(vals: [0.99, 0.99, 0.99, 0.99, 0.5, 0.5])
     let one = OutfitState.random(rng: { z.next() })
@@ -290,7 +290,7 @@ struct Lcg { var s: UInt64
         for p in OutfitMeshes.build(id)!.parts { for v in p.mesh.v { lo = min(lo, v.color2.w); hi = max(hi, v.color2.w) } }
         return (lo, hi)
     }
-    for id in ["beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses"] { let w = weights(id); check(w.lo == 1 && w.hi == 1, "\(id) follows the head node") }
+    for id in ["beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "hairbow"] { let w = weights(id); check(w.lo == 1 && w.hi == 1, "\(id) follows the head node") }
     let bp = weights("backpack"); check(bp.lo == 0, "backpack follows the body")
     let sc = weights("scarf"); check(sc.lo >= 0 && sc.hi <= 1 && sc.hi > 0.5, "scarf blends body/head through the neck range: \(sc)")
     // head items sit above the neck; glasses in front of the eyes; hats above the eyes; backpack behind the body
@@ -304,6 +304,7 @@ struct Lcg { var s: UInt64
     let sw = Set(OutfitMeshes.build("scarf")!.parts.map(\.sway)); check(sw.contains(.tailA) && sw.contains(.tailB), "scarf tails sway")
     check(OutfitMeshes.build("beanie")!.parts.contains { $0.sway == .pom } && OutfitMeshes.build("partyhat")!.parts.contains { $0.sway == .streamer }, "pom / streamers sway")
     check(OutfitMeshes.build("headphones")!.parts.contains { $0.mesh.v.first?.params.y == 1 }, "headphone cup glow part is flagged")
+    do { let b = OutfitMeshes.build("hairbow")!.bounds; check(b.lo.y > 2.0 && b.hi.y < 3.3 && b.hi.x - b.lo.x < 1.7, "hair bow is low and small: \(b)") }
     check(OutfitMeshes.build("nope") == nil, "unknown id")
     // sway matrices: identity at rest, the pivot never moves
     var m = OutfitSwayState()

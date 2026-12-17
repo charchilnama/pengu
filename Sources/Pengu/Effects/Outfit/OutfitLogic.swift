@@ -18,12 +18,13 @@ struct OutfitItem: Identifiable, Hashable, Sendable {
 }
 
 enum OutfitLogic {
-    /// The v1 catalog (9 items). Headphones share the head slot with the hats (they do not fit together).
+    /// The v1 catalog (10 items). Headphones share the head slot with the hats (they do not fit together).
     static let catalog: [OutfitItem] = [
         OutfitItem(id: "beanie", name: "Beanie", slot: .head, layers: [.front]),
         OutfitItem(id: "partyhat", name: "Party hat", slot: .head, layers: [.front]),
         OutfitItem(id: "tophat", name: "Top hat", slot: .head, layers: [.front]),
         OutfitItem(id: "headphones", name: "Headphones", slot: .head, layers: [.front]),
+        OutfitItem(id: "hairbow", name: "Hair bow", slot: .head, layers: [.front]),
         OutfitItem(id: "sunglasses", name: "Sunglasses", slot: .face, layers: [.front]),
         OutfitItem(id: "roundglasses", name: "Round glasses", slot: .face, layers: [.front]),
         OutfitItem(id: "scarf", name: "Scarf", slot: .neck, layers: [.behind, .front]),

@@ -93,6 +93,12 @@ enum PetGeometry {
             (0.29, 1.06, 2.46, 2.82),
             (-0.70, 0.68, 2.77, 3.12),
         ],
+        // the hair bow sits low on the top-right of the head (screen right), so two small boxes are enough
+        "hairbow": [
+            (0.30, 1.55, 1.95, 2.30),
+            (0.05, 1.50, 2.25, 2.70),
+            (-0.50, 1.30, 2.65, 3.20),
+        ],
     ]
 
     /// Call when the worn head item changes (nil = none).

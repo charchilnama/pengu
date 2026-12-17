@@ -30,6 +30,18 @@ enum SpriteKind: Int, CaseIterable {
     case keyboard, laptopBack, keyPress
     // pop text
     case popText
+    // ---- couple scenes (round 2). Appended at the end so existing raw values stay put. Artwork: Render/SpriteAtlas.swift.
+    // effects and feelings
+    case steam, angerMark, flower, bouquet, shiverLines, windLines, snowflake, raindrop, firefly, shootingStar, footprints, splat, puddle
+    // weapons and gags
+    case hammer, swingArc, shield, fryingPan, anvil, pie, lightningBolt, springFlower, whoopeeCushion, fakeSpider
+    // floor and snow
+    case bananaPeel, icePatch, snowPile, snowball, snowman
+    // food and drink
+    case fish, fishBone, iceCream, mug, picnicBasket
+    // props
+    case cameraFlash, clock, comb, paperPlane, rocket, net, blanket, umbrella, throne, ruleBook, shoppingBag, ball
+    case stopwatch, guitar, bee, butterfly, rock, scoreCard, bug, bigScarf
 }
 
 /// Where a sprite's position is measured from (model units; the penguin is about 2.6 tall, facing +z toward the camera).

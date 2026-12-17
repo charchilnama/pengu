@@ -32,6 +32,24 @@ enum SoundSynth {
 
     // MARK: building blocks
 
+    /// Same sound at another voice pitch (couple mode): linear resample, so it is also a bit shorter / longer.
+    /// `pitch` 1 returns `samples(for:)` unchanged; clamped to 0.7...1.5.
+    static func samples(for id: SoundID, pitch: Double) -> [Float] {
+        let base = samples(for: id)
+        let p = min(max(pitch.isFinite ? pitch : 1, 0.7), 1.5)
+        if abs(p - 1) < 0.001 || base.count < 2 { return base }
+        let n = max(2, Int(Double(base.count) / p))
+        var out = [Float](repeating: 0, count: n)
+        for i in 0..<n {
+            let x = Double(i) * p
+            let j = min(Int(x), base.count - 2)
+            let f = Float(min(x - Double(j), 1))
+            out[i] = base[j] * (1 - f) + base[j + 1] * f
+        }
+        out[n - 1] = 0
+        return out
+    }
+
     private static func count(_ dur: Double) -> Int { Int(dur * sampleRate) }
 
     /// Rising sine chirp with a faint octave and a smooth envelope.
