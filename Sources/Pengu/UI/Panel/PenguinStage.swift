@@ -6,6 +6,9 @@ import SwiftUI
 @MainActor
 final class PenguinStage: ObservableObject {
     static let shared = PenguinStage()
+    /// Couple preview penguins carry a role (bow tie / hair bow / pink fur); the shared stage has none.
+    let role: CoupleRole?
+    init(role: CoupleRole? = nil) { self.role = role }
 
     private(set) var view: PetView?
     private var stack: PetStack?
@@ -29,6 +32,7 @@ final class PenguinStage: ObservableObject {
             b.automaticReactions = false   // the preview penguin never reacts to real agents or the clock
             v.brain = b
             let st = PetStack(petView: v)
+            if let role { st.setRole(role) }
             b.effects = st.host
             brain = b
             view = v

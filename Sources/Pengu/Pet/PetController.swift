@@ -287,6 +287,12 @@ final class PetController {
         get { defaults.bool(forKey: "pengu.couple.swap") }
         set { defaults.set(newValue, forKey: "pengu.couple.swap"); applyCoupleSettings() }
     }
+    /// Panel read-out: every pet (the primary first, then one per extra screen). Only the primary has companions.
+    var panelPets: [PetController] { isPrimary ? [self] + companions : [self] }
+    /// Name of the display this pet lives on (panel read-out).
+    var panelScreenName: String {
+        homeDisplay.flatMap { Self.screen(forDisplay: $0) }?.localizedName ?? NSScreen.main?.localizedName ?? "Screen"
+    }
     /// True when a couple (two pets, couple mode on) is on screen.
     var isCoupled: Bool { isPrimary && coupleEnabled && !companions.isEmpty }
     /// Forces a visit now (panel button); false when it cannot start right now.

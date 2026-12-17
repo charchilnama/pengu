@@ -33,6 +33,7 @@ enum CoupleClips {
         CoupleHoldReaction.self, Mirrored<CoupleHoldReaction>.self,
         CoupleWaveReaction.self, Mirrored<CoupleWaveReaction>.self,
     ] + CoupleClipsStory.all + CoupleClipsMishaps.all + CoupleClipsGames.all + CoupleClipsBoss.all + CoupleClipsCosy.all
+        + CoupleClipsDuduA.all + CoupleClipsDuduB.all + CoupleClipsDuduC.all + CoupleClipsDuduD.all
 }
 
 private func miniHeart(_ x: Double, _ y: Double, _ size: Double, _ alpha: Double, rot: Double = 0) -> ReactionSprite {

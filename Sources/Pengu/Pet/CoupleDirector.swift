@@ -60,6 +60,9 @@ final class CoupleDirector {
     private var queue: [CoupleStepKind] = []
     private var cur: StepRun?
     private var lastSceneID: String?
+    /// Panel read-outs: the scene that played last and the seconds until the next visit (0 = not scheduled / visiting).
+    var lastScenePlayed: String? { lastSceneID }
+    var secondsToNextVisit: Double { phase == .idle ? max(0, nextVisit - CACurrentMediaTime()) : 0 }
     private var lastSceneKind: CoupleSceneKind?
     private var lastLeaver: CoupleRole?
     private var pendingComfort: (at: Double, until: Double)?
@@ -350,7 +353,7 @@ final class CoupleDirector {
             let hammerOk = (primary?.coupleHammer ?? true) && primary?.coupleCardOpen != true
             let hour = Calendar.current.component(.hour, from: Date())
             let force: CoupleSceneKind? = plan.comfort ? .makeUp : (lastSceneKind == .fight ? .makeUp : nil)
-            ep = CoupleLogic.pickEpisode(CoupleEpisodes.all, anger: mood.anger, hammerOn: hammerOk, lastID: lastSceneID,
+            ep = CoupleLogic.pickEpisode(CoupleSceneSettings.pool(CoupleEpisodes.all), anger: mood.anger, hammerOn: hammerOk, lastID: lastSceneID,
                                          lastKind: lastSceneKind, forceKind: force, ignoreAnger: plan.comfort, hour: hour,
                                          familyRoll: Double.random(in: 0..<1), sceneRoll: Double.random(in: 0..<1))
         }

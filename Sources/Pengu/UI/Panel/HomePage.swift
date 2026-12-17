@@ -57,6 +57,8 @@ struct HomePage: View {
                             Button("Open Reactions") { nav.page = .reactions }
                         }
                     }
+
+                    CoupleHomeCard(pet: pet)
                 }
                 .padding(22)
             }
@@ -72,5 +74,106 @@ struct HomePage: View {
         case .needsUpdate: "Claude Code hooks need an update"
         default: "Claude Code is not connected"
         }
+    }
+}
+
+
+// MARK: Reusable couple widgets (move to CoupleWidgets.swift when xcodegen is rerun)
+
+/// Display name of a pet: him / her names in a couple, else "Pengu".
+@MainActor func panelPetName(_ p: PetController) -> String {
+    switch p.coupleRole {
+    case .him?: return CoupleNames.him()
+    case .her?: return CoupleNames.her()
+    case nil: return "Pengu"
+    }
+}
+
+@MainActor func panelPetState(_ p: PetController) -> String {
+    p.isVisible ? (p.isSleeping ? "Asleep" : "Awake") : "Hidden"
+}
+
+/// One chip per penguin: name, screen, state.
+struct PetStatusChip: View {
+    let name: String
+    let screen: String?
+    let state: String
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(state == "Awake" ? Color.green : (state == "Asleep" ? Color.indigo : Color.gray)).frame(width: 7, height: 7)
+            Text(name).font(.system(size: 12, weight: .semibold))
+            if let screen { Text(screen).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1) }
+            Text(state).font(.system(size: 11.5)).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Capsule().fill(Color.primary.opacity(0.07)))
+    }
+}
+
+/// A labelled 0...1 bar with a value word on the right.
+struct MoodBar: View {
+    let title: String
+    let value: Double
+    let word: String
+    var tint: Color = .accentColor
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 12)).frame(width: 64, alignment: .leading)
+            ProgressView(value: min(1, max(0, value))).tint(tint)
+            Text(word).font(.system(size: 11.5)).foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
+        }
+    }
+}
+
+/// Home dashboard card for couple mode.
+struct CoupleHomeCard: View {
+    let pet: PetController
+
+    var body: some View {
+        let pets = pet.panelPets
+        PanelGroup {
+            Label("Couple", systemImage: "heart").font(.system(size: 13, weight: .semibold))
+            if pet.isCoupled, pets.count >= 2 {
+                let dir = CoupleDirector.shared
+                HStack(spacing: 10) {
+                    ForEach(Array(pets.prefix(2).enumerated()), id: \.offset) { _, p in miniCard(p) }
+                }
+                let anger = dir.mood.anger, affinity = dir.mood.affinity
+                MoodBar(title: "Mood", value: anger, word: anger < 0.25 ? "calm" : (anger < 0.6 ? "grumpy" : "angry"),
+                        tint: anger < 0.25 ? .green : (anger < 0.6 ? .orange : .red))
+                MoodBar(title: "Affinity", value: affinity, word: "\(Int(affinity * 100))%", tint: .pink)
+                let secs = dir.secondsToNextVisit
+                HStack {
+                    Text(dir.isBusy ? "Visiting now" : "Next visit in \(Self.format(secs))").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Call partner now") { _ = pet.callPartner() }.disabled(dir.isBusy)
+                }
+                if let id = dir.lastScenePlayed, let ep = CoupleEpisodes.named(id) {
+                    Text("Last scene: \(ep.title)").font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                }
+            } else {
+                Text(pet.coupleEnabled
+                     ? "Connect a second screen with \"A penguin on every screen\" on to see the couple here."
+                     : "Couple mode is off. Turn it on in the Couple settings.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func miniCard(_ p: PetController) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(panelPetName(p)).font(.system(size: 13, weight: .semibold))
+            Text("\(panelPetState(p)) · \(p.panelScreenName)").font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+            Button(p.isSleeping ? "Wake" : "Sleep") { if p.isSleeping { p.wakeUp() } else { p.sleepNow() } }
+                .disabled(!p.isVisible)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
+    }
+
+    static func format(_ s: Double) -> String {
+        let t = Int(s.rounded(.up))
+        return t >= 60 ? "\(t / 60) min \(t % 60) s" : "\(t) s"
     }
 }

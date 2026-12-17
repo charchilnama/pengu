@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// Pet page: couple mode (two screens = a he-penguin and a she-penguin who visit each other).
+/// Couple settings card (used on the Couple page): couple mode (two screens = a he-penguin and a she-penguin who visit each other).
 struct CoupleSection: View {
-    @State private var sceneID = ""
     @State private var nameHim = CoupleNames.him()
     @State private var nameHer = CoupleNames.her()
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let pet = PetController.shared
-            let scenes = CoupleEpisodes.all
             PanelGroup {
                 Label("Couple", systemImage: "heart").font(.system(size: 13, weight: .semibold))
                 Toggle("Couple mode (he and she visit each other and do couple things)", isOn: Binding(get: { pet.coupleEnabled }, set: { pet.coupleEnabled = $0 }))
@@ -45,22 +43,6 @@ struct CoupleSection: View {
                         .onSubmit { CoupleNames.setHim(nameHim); nameHim = CoupleNames.him() }
                     TextField("Her", text: $nameHer).textFieldStyle(.roundedBorder).frame(width: 110)
                         .onSubmit { CoupleNames.setHer(nameHer); nameHer = CoupleNames.her() }
-                    Spacer()
-                }
-                HStack {
-                    Button("Call partner now") { pet.callPartner() }
-                    Button("Swap he / she") { pet.coupleSwapped.toggle() }
-                    Spacer()
-                }
-                .disabled(!pet.isCoupled)
-                HStack {
-                    Picker("Play scene", selection: $sceneID) {
-                        Text(scenes.isEmpty ? "No scenes yet" : "Choose a scene").tag("")
-                        ForEach(scenes, id: \.id) { Text("\($0.id)  \($0.title)").tag($0.id) }
-                    }
-                    .frame(maxWidth: 330)
-                    Button("Play now") { pet.playScene(sceneID) }
-                        .disabled(!pet.isCoupled || sceneID.isEmpty)
                     Spacer()
                 }
                 Text(pet.isCoupled
