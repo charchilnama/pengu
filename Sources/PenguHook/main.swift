@@ -185,6 +185,9 @@ if raw.isEmpty {
 }
 
 if isAsk, (payload["tool_name"] as? String) != "AskUserQuestion" { quietExit() }
+// Never show an Allow/Deny card for AskUserQuestion (it is answered by the question card or the terminal).
+if !isAsk, !isAgy, (payload["hook_event_name"] as? String) == "PermissionRequest",
+   (payload["tool_name"] as? String) == "AskUserQuestion" { quietExit() }
 
 var agyEvent = ""
 var agyTool = ""

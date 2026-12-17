@@ -172,6 +172,12 @@ final class AgentEventRouter: HookMessageHandler {
 
     private func processPermission(_ p: [String: Any], requestId: UUID?, at now: Date) {
         guard let rid = requestId else { return }
+        // AskUserQuestion is a question, never an Allow/Deny card. It reaches here when the user chose
+        // "Reply in terminal" and Claude Code then raised its own PermissionRequest: leave it to the terminal.
+        if (p["tool_name"] as? String) == "AskUserQuestion" {
+            store.responder?.release(rid)
+            return
+        }
         let sid = sessionId(p)
         let env = p["pengu_env"] as? [String: Any] ?? [:]
         store.upsert(sessionId: sid, cwd: (p["cwd"] as? String) ?? (env["cwd"] as? String),
