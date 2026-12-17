@@ -25,7 +25,7 @@ final class SoundCenter {
     private var nodes: [AVAudioPlayerNode] = []
     private var nodeBusy: [Double] = []
     private var engineStartedAt: Double?
-    private var buffers: [SoundID: AVAudioPCMBuffer] = [:]
+    private var buffers: [String: AVAudioPCMBuffer] = [:]
     private var tickTimer: Timer?
     private var configObserver: NSObjectProtocol?
     private var lastWarmCheck = -Double.infinity
@@ -37,15 +37,15 @@ final class SoundCenter {
     // MARK: hooks
 
     /// Any pet event (called at the top of PenguinBrain.handle).
-    func observe(_ event: PetEvent) {
+    func observe(_ event: PetEvent, pitch: Double = 1) {
         policy.noteActivity(now: clock())
         warmUpIfNeeded()
         guard let cue = SoundEvents.cue(for: event) else { return }
-        play(cue)
+        play(cue, pitch: pitch)
     }
 
     /// A reaction clip started on its own (automatic or idle). Preview clips arrive through `observe(.react)`.
-    func clipStarted(_ name: String) { play(.clip(name)) }
+    func clipStarted(_ name: String, pitch: Double = 1) { play(.clip(name), pitch: pitch) }
 
     /// Called every frame by the brain: tiny footstep taps on foot landings (off unless the preference is on).
     func walkFrame(stepPhase: Double, walking: Bool) {
@@ -54,11 +54,12 @@ final class SoundCenter {
         if landed, UserDefaults.standard.object(forKey: SoundPrefs.stepsKey) as? Bool == true { play(.footstep) }
     }
 
-    func play(_ cue: SoundCue) {
+    /// `pitch` is the couple voice multiplier (1 = the normal sound).
+    func play(_ cue: SoundCue, pitch: Double = 1) {
         guard let (id, gain) = SoundMap.sound(for: cue) else { return }
         let prefs = SoundPrefs.load()
         let decision = gate.request(id, gain: gain, now: clock(), prefs: prefs, env: environment())
-        if case .play(let g) = decision { start(id, gain: g) }
+        if case .play(let g) = decision { start(id, gain: g, pitch: pitch) }
     }
 
     /// Panel "Preview" buttons: plays regardless of switches, cooldowns, sleep, music and quiet hours (volume still applies).
@@ -115,13 +116,14 @@ final class SoundCenter {
 
     // MARK: playback
 
-    private func buffer(_ id: SoundID) -> AVAudioPCMBuffer? {
-        if let b = buffers[id] { return b }
-        let s = SoundSynth.samples(for: id)
+    private func buffer(_ id: SoundID, pitch: Double = 1) -> AVAudioPCMBuffer? {
+        let key = "\(id.rawValue)@\(Int((pitch * 100).rounded()))"
+        if let b = buffers[key] { return b }
+        let s = SoundSynth.samples(for: id, pitch: pitch)
         guard !s.isEmpty, let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(s.count)) else { return nil }
         b.frameLength = AVAudioFrameCount(s.count)
         s.withUnsafeBufferPointer { b.floatChannelData![0].update(from: $0.baseAddress!, count: s.count) }
-        buffers[id] = b
+        buffers[key] = b
         return b
     }
 
@@ -214,8 +216,8 @@ final class SoundCenter {
         tickTimer = t
     }
 
-    private func start(_ id: SoundID, gain: Double) {
-        guard let buf = buffer(id) else { return }
+    private func start(_ id: SoundID, gain: Double, pitch: Double = 1) {
+        guard let buf = buffer(id, pitch: pitch) else { return }
         policy.noteActivity(now: clock())
         guard ensureEngine() != nil, !nodes.isEmpty else {
             PenguLog.write("sound \(id.rawValue) dropped: engine not running")

@@ -57,6 +57,7 @@ struct Draw {
   int   isShell, hasMaps, hasMap, useVColor;
   int   kind;            // 0 fur, 1 felt/standard, 2 eye (glossy), 3 highlight (unlit white)
   float clearcoat, pad1, pad2;
+  float4 tintCol;        // rgb: fur tint colour (linear), a: brightness floor
 };
 
 struct VOut {
@@ -263,6 +264,15 @@ fragment float4 fs_main(VOut in [[stage_in]],
   }
 
   if (f.misc.x > 0.5) return float4(0, 0, 0, 1);
+
+  // Couple mode: the dark fur of the "her" penguin turns pink (pad2 = amount). The white belly (bright albedo) is untouched;
+  // the strand shading (albedo variation) is kept by scaling the pink with the original brightness.
+  if (d.kind == 0 && d.pad2 > 0.0) {
+    float lum = dot(albedo, float3(0.3333));
+    float dark = 1.0 - smoothstep(0.05, 0.3, lum);
+    float3 pink = d.tintCol.rgb * (d.tintCol.a + 5.0 * lum);
+    albedo = mix(albedo, pink, dark * d.pad2);
+  }
 
   float3 N = normalize(in.worldNormal);
   if (!front) N = -N;

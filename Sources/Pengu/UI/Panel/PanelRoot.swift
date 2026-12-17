@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum PanelPage: String, CaseIterable, Identifiable {
-    case home, reactions, agents, recap, pet, general, about
+    case home, reactions, agents, recap, pet, couple, general, about
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -10,6 +10,7 @@ enum PanelPage: String, CaseIterable, Identifiable {
         case .agents: "Agents"
         case .recap: "Recap"
         case .pet: "Pet"
+        case .couple: "Couple"
         case .general: "General"
         case .about: "About"
         }
@@ -21,6 +22,7 @@ enum PanelPage: String, CaseIterable, Identifiable {
         case .agents: "sparkles"
         case .recap: "chart.bar.doc.horizontal"
         case .pet: "pawprint"
+        case .couple: "heart"
         case .general: "gearshape"
         case .about: "info.circle"
         }
@@ -48,7 +50,8 @@ struct PanelRoot: View {
                 case .reactions: ReactionsPage()
                 case .agents: AgentsPage()
                 case .recap: RecapPage()
-                case .pet: PetPage()
+                case .pet: PetPage(onOpenCouple: { nav.page = .couple })
+                case .couple: CouplePage()
                 case .general: GeneralPage()
                 case .about: AboutPage()
                 }

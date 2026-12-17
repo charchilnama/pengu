@@ -73,6 +73,7 @@ struct DrawU {
     var isShell: Int32 = 0, hasMaps: Int32 = 0, hasMap: Int32 = 0, useVColor: Int32 = 0
     var kind: Int32 = 1
     var clearcoat: Float = 0, pad1: Float = 0, pad2: Float = 0   // pad1: eye-patch fur (0 open ... 1 closed), body shells only
+    var tintCol = SIMD4<Float>(0.98, 0.48, 0.63, 0.52)
 }
 
 /// Local transform override for a rig node (three.js semantics: T * R(XYZ) * S).
@@ -147,6 +148,10 @@ final class PenguinRenderer {
     /// (the shader derives the shell height from iid / shellCount). See `recommendedShellScale(pixelHeight:)`.
     var shellScale: Float = 1
     /// Worn 3D accessories this frame (set by the outfit logic: id + fade) and their live secondary motion.
+    /// Couple mode: 1 turns the dark fur pink (the "her" penguin), 0 = the classic black penguin.
+    var furPink: Float = 0
+    /// Pink of the "her" fur: linear rgb and the brightness floor (soft, light pink).
+    var furTint = SIMD4<Float>(0.98, 0.48, 0.63, 0.52)
     var outfit: [OutfitWear] = []
     var outfitMotion = OutfitSwayState()
     /// Extra yaw added to the root (rad): the panel preview's turntable. 0 for the desktop pet.
@@ -538,6 +543,8 @@ final class PenguinRenderer {
             u.baseColor = mat.baseColor
             u.roughness = mat.roughness
             u.clearcoat = mat.clearcoat
+            u.pad2 = furPink
+            u.tintCol = furTint
             if let img = mat.textureImage, let t = albedo[img] {
                 u.hasMap = 1
                 enc.setFragmentTexture(t, index: 4)

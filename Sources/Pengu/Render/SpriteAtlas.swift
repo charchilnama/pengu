@@ -3,10 +3,10 @@ import CoreGraphics
 import Metal
 
 /// Procedural artwork for every `SpriteKind`, drawn once with CoreGraphics into one premultiplied RGBA atlas
-/// (8 x 6 cells of 128 px; cell index = SpriteKind.rawValue). Colours are display (sRGB) values, drawn as-is.
+/// (8 x 12 cells of 128 px; cell index = SpriteKind.rawValue). Colours are display (sRGB) values, drawn as-is.
 /// Each artwork fills a "content rect" of the cell whose aspect (w/h) is `aspect(for:)`.
 enum SpriteAtlas {
-    static let cellPx = 128, cols = 8, rows = 6
+    static let cellPx = 128, cols = 8, rows = 12   // 96 cells (92 SpriteKinds today)
     static var widthPx: Int { cols * cellPx }
     static var heightPx: Int { rows * cellPx }
     static let pad = 4
@@ -81,6 +81,59 @@ enum SpriteAtlas {
         case .spotlight: 0.67
         case .discoBall: 0.8
         case .popText: 1.5
+        case .steam: 0.8
+        case .angerMark: 1.0
+        case .flower: 0.8
+        case .bouquet: 0.85
+        case .shiverLines: 0.7
+        case .windLines: 1.7
+        case .snowflake: 1.0
+        case .raindrop: 0.65
+        case .firefly: 1.0
+        case .shootingStar: 1.7
+        case .footprints: 1.5
+        case .splat: 1.1
+        case .puddle: 1.9
+        case .hammer: 0.7
+        case .swingArc: 1.8
+        case .shield: 0.85
+        case .fryingPan: 1.6
+        case .anvil: 1.3
+        case .pie: 1.5
+        case .lightningBolt: 0.6
+        case .springFlower: 0.6
+        case .whoopeeCushion: 1.7
+        case .fakeSpider: 1.2
+        case .bananaPeel: 1.4
+        case .icePatch: 1.9
+        case .snowPile: 1.6
+        case .snowball: 1.0
+        case .snowman: 0.75
+        case .fish: 1.6
+        case .fishBone: 1.8
+        case .iceCream: 0.6
+        case .mug: 1.1
+        case .picnicBasket: 1.3
+        case .cameraFlash: 1.0
+        case .clock: 1.0
+        case .comb: 1.9
+        case .paperPlane: 1.5
+        case .rocket: 0.5
+        case .net: 0.6
+        case .blanket: 1.4
+        case .umbrella: 1.0
+        case .throne: 0.8
+        case .ruleBook: 0.85
+        case .shoppingBag: 0.85
+        case .ball: 1.0
+        case .stopwatch: 0.9
+        case .guitar: 0.45
+        case .bee: 1.3
+        case .butterfly: 1.4
+        case .rock: 1.3
+        case .scoreCard: 0.8
+        case .bug: 1.2
+        case .bigScarf: 2.0
         default: 1.0
         }
     }
@@ -561,6 +614,599 @@ enum SpriteAtlas {
             burst.closeSubpath()
             fillStroke(c, burst, fill: col(0xFFE14D), line: col(ink), width: 5)
             fillStroke(c, CGPath(roundedRect: CGRect(x: W * 0.22, y: H * 0.38, width: W * 0.56, height: H * 0.24), cornerWidth: 8, cornerHeight: 8, transform: nil), fill: col(0xE8365D), width: 3)
+        default:
+            drawCouple(k, c, s)
         }
     }
+
+    // MARK: couple-scene artwork
+
+    private static func ell(_ c: CGContext, _ r: CGRect, _ fill: UInt32, line: UInt32? = ink, w: CGFloat = 5, alpha: CGFloat = 1) {
+        fillStroke(c, CGPath(ellipseIn: r, transform: nil), fill: col(fill, alpha), line: line.map { col($0) }, width: w)
+    }
+    private static func rr(_ c: CGContext, _ r: CGRect, _ rad: CGFloat, _ fill: UInt32, line: UInt32? = ink, w: CGFloat = 5) {
+        fillStroke(c, CGPath(roundedRect: r, cornerWidth: min(rad, r.width / 2), cornerHeight: min(rad, r.height / 2), transform: nil), fill: col(fill), line: line.map { col($0) }, width: w)
+    }
+    private static func poly(_ pts: [CGPoint], closed: Bool = true) -> CGPath {
+        let p = CGMutablePath(); p.move(to: pts[0]); for q in pts.dropFirst() { p.addLine(to: q) }
+        if closed { p.closeSubpath() }; return p
+    }
+    private static func line(_ c: CGContext, _ pts: [CGPoint], _ color: UInt32, _ w: CGFloat, alpha: CGFloat = 1) {
+        c.setStrokeColor(col(color, alpha)); c.setLineWidth(w); c.setLineCap(.round); c.setLineJoin(.round)
+        c.addPath(poly(pts, closed: false)); c.strokePath()
+    }
+    private static func cpath(_ c: CGContext, _ p: CGPath, _ color: UInt32, _ w: CGFloat, alpha: CGFloat = 1) {
+        c.setStrokeColor(col(color, alpha)); c.setLineWidth(w); c.setLineCap(.round); c.setLineJoin(.round)
+        c.addPath(p); c.strokePath()
+    }
+    /// A flower head (petals around a centre) at a point.
+    private static func flowerHead(_ c: CGContext, _ ctr: CGPoint, _ R: CGFloat, petal: UInt32, centre: UInt32, n: Int = 5) {
+        let pr = R * 0.52
+        for i in 0..<n {
+            let a = CGFloat(i) * 2 * .pi / CGFloat(n) + .pi / 2
+            ell(c, CGRect(x: ctr.x + cos(a) * R * 0.58 - pr, y: ctr.y + sin(a) * R * 0.58 - pr, width: pr * 2, height: pr * 2), petal, line: 0x8A3A5A, w: 3.5)
+        }
+        ell(c, CGRect(x: ctr.x - R * 0.34, y: ctr.y - R * 0.34, width: R * 0.68, height: R * 0.68), centre, line: 0xA86A10, w: 3.5)
+        gloss(c, CGRect(x: ctr.x - R * 0.2, y: ctr.y + R * 0.02, width: R * 0.2, height: R * 0.14), 0.7)
+    }
+    private static func leaf(_ c: CGContext, from a: CGPoint, to b: CGPoint, bulge: CGFloat, fill: UInt32 = 0x58C85A) {
+        let mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, l = max(1, hypot(dx, dy))
+        let nx = -dy / l * bulge, ny = dx / l * bulge
+        let p = CGMutablePath(); p.move(to: a)
+        p.addQuadCurve(to: b, control: CGPoint(x: mx + nx, y: my + ny)); p.addQuadCurve(to: a, control: CGPoint(x: mx - nx, y: my - ny))
+        fillStroke(c, p, fill: col(fill), line: col(0x1E6A32), width: 3.5)
+    }
+    private static func softCircle(_ c: CGContext, _ ctr: CGPoint, _ r: CGFloat, _ color: UInt32, _ a: CGFloat) {
+        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [col(color, a), col(color, 0)] as CFArray, locations: [0, 1])!
+        c.drawRadialGradient(g, startCenter: ctr, startRadius: 0, endCenter: ctr, endRadius: r, options: [])
+    }
+
+    private static func drawCouple(_ k: SpriteKind, _ c: CGContext, _ s: CGSize) {
+        let W = s.width, H = s.height
+        func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * W, y: y * H) }
+        func Rc(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * W, y: y * H, width: w * W, height: h * H) }
+        switch k {
+        case .steam:
+            for (x, y, r, a) in [(0.38, 0.2, 0.2, 0.95), (0.62, 0.45, 0.22, 0.9), (0.42, 0.72, 0.19, 0.85), (0.6, 0.9, 0.1, 0.7)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                let rect = CGRect(x: x * W - r * W, y: y * H - r * W * 0.9, width: r * 2 * W, height: r * 2 * W * 0.9)
+                ell(c, rect, 0xFFFFFF, line: 0xB8C8E0, w: 4, alpha: a)
+                gloss(c, CGRect(x: rect.minX + rect.width * 0.2, y: rect.midY + rect.height * 0.08, width: rect.width * 0.22, height: rect.height * 0.16), 0.9)
+            }
+        case .angerMark:
+            let cx = W / 2, cy = H / 2, d = W * 0.27, r = W * 0.17
+            for (sx, sy) in [(1, 1), (-1, 1), (-1, -1), (1, -1)] as [(CGFloat, CGFloat)] {
+                let ctr = CGPoint(x: cx + sx * d, y: cy + sy * d)
+                let toC = atan2(-sy, -sx), gap = CGFloat.pi * 0.62
+                let p = CGMutablePath()
+                p.addArc(center: ctr, radius: r, startAngle: toC + gap / 2, endAngle: toC - gap / 2 + 2 * .pi, clockwise: false)
+                cpath(c, p, 0x6A0A14, W * 0.12); cpath(c, p, 0xFF3A2E, W * 0.065)
+            }
+        case .flower:
+            let ctr = P(0.5, 0.7)
+            line(c, [P(0.5, 0.52), P(0.46, 0.3), P(0.5, 0.06)], ink, 12); line(c, [P(0.5, 0.52), P(0.46, 0.3), P(0.5, 0.06)], 0x4CB84C, 6)
+            leaf(c, from: P(0.48, 0.24), to: P(0.82, 0.38), bulge: 7); leaf(c, from: P(0.47, 0.16), to: P(0.15, 0.3), bulge: 6)
+            flowerHead(c, ctr, W * 0.34, petal: 0xFF8AB8, centre: 0xFFD43B)
+        case .bouquet:
+            let paper = CGMutablePath(); paper.move(to: P(0.2, 0.62)); paper.addLine(to: P(0.8, 0.62)); paper.addLine(to: P(0.56, 0.04)); paper.addLine(to: P(0.44, 0.04)); paper.closeSubpath()
+            for (x, y) in [(0.3, 0.6), (0.7, 0.6), (0.5, 0.7)] as [(CGFloat, CGFloat)] { line(c, [P(x, y), P(0.5, 0.45)], 0x2E8A3E, 5) }
+            fillStroke(c, paper, fill: col(0xFFF2D0), line: col(0x8A5A30), width: 5)
+            c.saveGState(); c.addPath(paper); c.clip(); c.setFillColor(col(0xFF9CC4, 0.9))
+            c.fill(Rc(0.2, 0.3, 0.6, 0.12)); c.restoreGState()
+            flowerHead(c, P(0.27, 0.66), W * 0.24, petal: 0xFFD43B, centre: 0xFF8A3A)
+            flowerHead(c, P(0.73, 0.66), W * 0.24, petal: 0xFF6A8A, centre: 0xFFE066)
+            flowerHead(c, P(0.5, 0.82), W * 0.26, petal: 0xFFFFFF, centre: 0xFFC21A)
+            let bow = CGMutablePath(); bow.move(to: P(0.5, 0.36)); bow.addLine(to: P(0.32, 0.46)); bow.addLine(to: P(0.32, 0.26)); bow.closeSubpath()
+            bow.move(to: P(0.5, 0.36)); bow.addLine(to: P(0.68, 0.46)); bow.addLine(to: P(0.68, 0.26)); bow.closeSubpath()
+            fillStroke(c, bow, fill: col(0xE8365D), line: col(0x7A1030), width: 4)
+            ell(c, Rc(0.46, 0.32, 0.08, 0.08), 0xE8365D, line: 0x7A1030, w: 3)
+        case .shiverLines:
+            for (x, h) in [(0.2, 0.9), (0.5, 1.0), (0.8, 0.9)] as [(CGFloat, CGFloat)] {
+                let p = CGMutablePath(); let y0 = (1 - h) * H / 2 + 6
+                p.move(to: CGPoint(x: x * W, y: y0))
+                for i in 0..<4 {
+                    let t0 = CGFloat(i) / 4, sgn: CGFloat = i % 2 == 0 ? 1 : -1
+                    p.addQuadCurve(to: CGPoint(x: x * W, y: y0 + (t0 + 0.25) * (h * H - 12)), control: CGPoint(x: x * W + sgn * W * 0.2, y: y0 + (t0 + 0.125) * (h * H - 12)))
+                }
+                cpath(c, p, 0x2F7DB8, 9); cpath(c, p, 0xBFEBFF, 4.5)
+            }
+        case .windLines:
+            for (i, yl) in ([(0.78, 0.8), (0.5, 1.0), (0.22, 0.7)] as [(CGFloat, CGFloat)]).enumerated() {
+                let y = yl.0, len = yl.1
+                let x0 = i == 1 ? 0.0 : 0.1, x1 = x0 + len * 0.9
+                let p = CGMutablePath(); p.move(to: P(x0, y))
+                p.addCurve(to: P(x1, y), control1: P(x0 + 0.3, y + 0.08), control2: P(x1 - 0.3, y - 0.08))
+                p.addCurve(to: P(x1 - 0.02, y + 0.17), control1: P(x1 + 0.1, y + 0.04), control2: P(x1 + 0.08, y + 0.17))
+                cpath(c, p, 0x6A8AB8, 8); cpath(c, p, 0xFFFFFF, 4)
+            }
+        case .snowflake:
+            let ctr = P(0.5, 0.5), R = min(W, H) / 2 - 8
+            for (cc, ww) in [(UInt32(0x4A7AB8), CGFloat(11)), (UInt32(0xEAF8FF), CGFloat(5.5))] {
+                c.setStrokeColor(col(cc)); c.setLineWidth(ww); c.setLineCap(.round)
+                for i in 0..<6 {
+                    let a = CGFloat(i) * .pi / 3 + .pi / 2, d = CGPoint(x: cos(a), y: sin(a)), n = CGPoint(x: -sin(a), y: cos(a))
+                    c.move(to: ctr); c.addLine(to: CGPoint(x: ctr.x + d.x * R, y: ctr.y + d.y * R))
+                    for t in [0.5, 0.78] as [CGFloat] {
+                        let b = CGPoint(x: ctr.x + d.x * R * t, y: ctr.y + d.y * R * t), l = R * 0.28 * (1.2 - t)
+                        c.move(to: b); c.addLine(to: CGPoint(x: b.x + (d.x * 0.7 + n.x * 0.7) * l * 1.6, y: b.y + (d.y * 0.7 + n.y * 0.7) * l * 1.6))
+                        c.move(to: b); c.addLine(to: CGPoint(x: b.x + (d.x * 0.7 - n.x * 0.7) * l * 1.6, y: b.y + (d.y * 0.7 - n.y * 0.7) * l * 1.6))
+                    }
+                }
+                c.strokePath()
+            }
+        case .raindrop:
+            let r = Rc(0.05, 0.04, 0.9, 0.92), p = drop(r)
+            fillStroke(c, p, fill: col(0x58B8F0), line: col(0x1D5C98), width: 6)
+            gradFill(c, p, top: 0xA6E2FF, bottom: 0x2F8AD8, rect: r)
+            gloss(c, CGRect(x: r.minX + r.width * 0.2, y: r.minY + r.height * 0.2, width: r.width * 0.2, height: r.height * 0.26), 0.85)
+        case .firefly:
+            softCircle(c, P(0.5, 0.5), W * 0.5, 0xC8FF50, 0.55)
+            softCircle(c, P(0.5, 0.5), W * 0.28, 0xF4FF90, 0.95)
+            c.setFillColor(col(0xFFFFFF)); c.fillEllipse(in: Rc(0.4, 0.4, 0.2, 0.2))
+        case .shootingStar:
+            let ctr = P(0.78, 0.5), R = H * 0.46
+            let tail = CGMutablePath(); tail.move(to: CGPoint(x: ctr.x, y: ctr.y + R * 0.7)); tail.addLine(to: P(0.02, 0.5)); tail.addLine(to: CGPoint(x: ctr.x, y: ctr.y - R * 0.7)); tail.closeSubpath()
+            c.saveGState(); c.addPath(tail); c.clip()
+            c.drawLinearGradient(CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [col(0xFFE066, 0), col(0xFFE066, 0.95)] as CFArray, locations: [0, 1])!, start: P(0.02, 0.5), end: ctr, options: [])
+            c.restoreGState()
+            for (y, x0) in [(0.72, 0.25), (0.28, 0.25)] as [(CGFloat, CGFloat)] { line(c, [P(x0, y), P(0.58, y)], 0xFFFFFF, 4, alpha: 0.8) }
+            let sp = starPath(ctr, R, R * 0.48, points: 5)
+            fillStroke(c, sp, fill: col(0xFFD43B), line: col(0xB06A10), width: 7)
+            gradFill(c, sp, top: 0xFFF19A, bottom: 0xFFB81F, rect: CGRect(x: ctr.x - R, y: ctr.y - R, width: 2 * R, height: 2 * R))
+        case .footprints:
+            func print(_ o: CGPoint, _ rot: CGFloat) {
+                c.saveGState(); c.translateBy(x: o.x, y: o.y); c.rotate(by: rot)
+                let u = H * 0.34
+                c.setFillColor(col(0x5A4A6A, 0.85))
+                c.fillEllipse(in: CGRect(x: -u * 0.5, y: -u * 0.9, width: u, height: u * 1.1))
+                for i in 0..<3 {
+                    let a = CGFloat(1 - i) * 0.55 + .pi / 2, t = CGPoint(x: cos(a) * u * 1.0, y: sin(a) * u * 1.0 + u * 0.1)
+                    c.fillEllipse(in: CGRect(x: t.x - u * 0.27, y: t.y - u * 0.3, width: u * 0.54, height: u * 0.6))
+                }
+                c.restoreGState()
+            }
+            print(P(0.27, 0.3), 0.12); print(P(0.72, 0.18), -0.1)
+        case .splat:
+            let p = CGMutablePath(); let n = 28
+            for i in 0..<n {
+                let a = CGFloat(i) / CGFloat(n) * 2 * .pi
+                let rad: CGFloat = [0.9, 0.62, 0.78, 0.55, 1.0, 0.66, 0.74][i % 7] * (i % 4 == 0 ? 1 : 0.85)
+                let pt = CGPoint(x: W / 2 + cos(a) * (W / 2 - 8) * rad, y: H * 0.55 + sin(a) * (H * 0.42) * rad)
+                i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+            }
+            p.closeSubpath()
+            let sm = CGMutablePath(); sm.addPath(p)
+            for (x, y, r) in [(0.3, 0.12, 0.07), (0.62, 0.1, 0.05), (0.8, 0.18, 0.04)] as [(CGFloat, CGFloat, CGFloat)] { sm.addEllipse(in: CGRect(x: x * W - r * W, y: y * H - r * W, width: r * 2 * W, height: r * 2 * W)) }
+            c.addPath(sm); c.setStrokeColor(col(0xA8782A)); c.setLineWidth(8); c.setLineJoin(.round); c.strokePath()
+            c.addPath(sm); c.setFillColor(col(0xFFF0C0)); c.fillPath()
+            gloss(c, Rc(0.3, 0.55, 0.2, 0.12), 0.8)
+        case .puddle:
+            let r = Rc(0.03, 0.12, 0.94, 0.76)
+            ell(c, r, 0x58B8F0, line: 0x1D5C98, w: 6)
+            gradFill(c, CGPath(ellipseIn: r, transform: nil), top: 0xA6E2FF, bottom: 0x3C9CE0, rect: r)
+            c.setStrokeColor(col(0xFFFFFF, 0.8)); c.setLineWidth(3.5); c.setLineCap(.round)
+            c.addArc(center: P(0.5, 0.5), radius: W * 0.1, startAngle: 0.3, endAngle: 2.2, clockwise: false); c.strokePath()
+            c.addArc(center: P(0.5, 0.5), radius: W * 0.2, startAngle: 3.5, endAngle: 5.6, clockwise: false); c.strokePath()
+            gloss(c, Rc(0.14, 0.52, 0.12, 0.12), 0.8)
+        case .hammer:
+            let handle = CGMutablePath(); handle.addRoundedRect(in: Rc(0.4, 0.02, 0.2, 0.62), cornerWidth: 6, cornerHeight: 6)
+            fillStroke(c, handle, fill: col(0xC88A4A), line: col(0x5A3418), width: 6)
+            gradFill(c, handle, top: 0xE0A868, bottom: 0xA8703A, rect: Rc(0.4, 0.02, 0.2, 0.62))
+            rr(c, Rc(0.38, 0.02, 0.24, 0.1), 5, 0x8A4A24, w: 4)
+            let head = Rc(0.02, 0.5, 0.96, 0.46)
+            let hp = CGPath(roundedRect: head, cornerWidth: 14, cornerHeight: 14, transform: nil)
+            fillStroke(c, hp, fill: col(0xB8BEC8), line: col(0x3A3F4C), width: 6)
+            gradFill(c, hp, top: 0xE4E8EE, bottom: 0x8A92A2, rect: head)
+            for x in [0.0, 0.8] as [CGFloat] { rr(c, Rc(0.02 + x * 0.96 * 0.0 + (x > 0 ? 0.78 : 0.0), 0.5, 0.2, 0.46), 12, 0xE8365D, line: 0x7A1030, w: 5) }
+            gloss(c, Rc(0.28, 0.78, 0.22, 0.08), 0.8)
+        case .swingArc:
+            let p = CGMutablePath()
+            p.move(to: P(0.02, 0.1)); p.addQuadCurve(to: P(0.98, 0.6), control: P(0.35, 1.08))
+            p.addQuadCurve(to: P(0.02, 0.1), control: P(0.56, 0.4)); p.closeSubpath()
+            c.saveGState(); c.addPath(p); c.clip()
+            c.drawLinearGradient(CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [col(0xFFFFFF, 0), col(0xFFFFFF, 0.97)] as CFArray, locations: [0, 1])!, start: P(0.02, 0.15), end: P(0.95, 0.6), options: [])
+            c.restoreGState()
+        case .shield:
+            let p = CGMutablePath(); p.move(to: P(0.08, 0.92)); p.addLine(to: P(0.92, 0.92)); p.addCurve(to: P(0.5, 0.04), control1: P(0.92, 0.45), control2: P(0.7, 0.14)); p.addCurve(to: P(0.08, 0.92), control1: P(0.3, 0.14), control2: P(0.08, 0.45))
+            fillStroke(c, p, fill: col(0x3C8AE0), line: col(0x16306A), width: 7)
+            gradFill(c, p, top: 0x6AB4FF, bottom: 0x2A64C0, rect: Rc(0, 0, 1, 1))
+            c.saveGState(); c.addPath(p); c.clip(); c.setStrokeColor(col(0xD8DEE8)); c.setLineWidth(12); c.addPath(p); c.strokePath(); c.restoreGState()
+            c.addPath(p); c.setStrokeColor(col(ink)); c.setLineWidth(3.5); c.strokePath()
+            let st = starPath(P(0.5, 0.52), W * 0.24, W * 0.11, points: 5)
+            fillStroke(c, st, fill: col(0xFFD43B), line: col(0xB06A10), width: 4)
+        case .fryingPan:
+            let handle = CGMutablePath(); handle.addRoundedRect(in: Rc(0.6, 0.4, 0.4, 0.2), cornerWidth: 8, cornerHeight: 8)
+            fillStroke(c, handle, fill: col(0x8A5A34), line: col(ink), width: 5)
+            rr(c, Rc(0.58, 0.44, 0.1, 0.12), 3, 0x5A5F6C, w: 3)
+            let r = CGRect(x: 4, y: 3, width: W * 0.62, height: H - 6)
+            ell(c, r, 0x3A3F4C, line: 0x1A1A22, w: 6)
+            gradFill(c, CGPath(ellipseIn: r, transform: nil), top: 0x7A8090, bottom: 0x2A2E38, rect: r)
+            let inner = r.insetBy(dx: 12, dy: 10)
+            ell(c, inner, 0x2A2E38, line: 0x15161C, w: 3)
+            gloss(c, CGRect(x: inner.minX + 8, y: inner.midY + 6, width: 18, height: 10), 0.55)
+        case .anvil:
+            let body = CGMutablePath()
+            body.move(to: P(0.02, 0.78)); body.addLine(to: P(0.98, 0.78)); body.addCurve(to: P(0.78, 0.62), control1: P(0.9, 0.7), control2: P(0.9, 0.62))
+            body.addLine(to: P(0.66, 0.56)); body.addLine(to: P(0.7, 0.32)); body.addLine(to: P(0.86, 0.12)); body.addLine(to: P(0.14, 0.12)); body.addLine(to: P(0.3, 0.32)); body.addLine(to: P(0.34, 0.56)); body.addLine(to: P(0.22, 0.62))
+            body.addCurve(to: P(0.02, 0.78), control1: P(0.1, 0.62), control2: P(0.08, 0.7)); body.closeSubpath()
+            fillStroke(c, body, fill: col(0x5A606E), line: col(0x1A1A22), width: 7)
+            gradFill(c, body, top: 0x8A92A2, bottom: 0x3A3F4C, rect: Rc(0, 0.1, 1, 0.7))
+            line(c, [P(0.1, 0.72), P(0.86, 0.72)], 0xC8CEDA, 4, alpha: 0.8)
+            gloss(c, Rc(0.58, 0.6, 0.2, 0.06), 0.5)
+        case .pie:
+            let side = CGMutablePath(); side.move(to: P(0.04, 0.5)); side.addLine(to: P(0.96, 0.5)); side.addLine(to: P(0.9, 0.06)); side.addQuadCurve(to: P(0.1, 0.06), control: P(0.5, -0.06)); side.closeSubpath()
+            fillStroke(c, side, fill: col(0xC8802C), line: col(0x7A4A18), width: 5)
+            gradFill(c, side, top: 0xE8A24A, bottom: 0xB8702A, rect: Rc(0, 0, 1, 0.5))
+            let top = Rc(0.02, 0.2, 0.96, 0.76)
+            ell(c, top, 0xF0B45A, line: 0x7A4A18, w: 5)
+            for i in 0..<14 { let a = CGFloat(i) / 14 * 2 * .pi; c.setFillColor(col(0xB8702A)); c.fillEllipse(in: CGRect(x: top.midX + cos(a) * top.width * 0.46 - 2.5, y: top.midY + sin(a) * top.height * 0.46 - 2.5, width: 5, height: 5)) }
+            let fill = top.insetBy(dx: top.width * 0.1, dy: top.height * 0.12)
+            ell(c, fill, 0xFFFBF0, line: 0xA8903A, w: 4)
+            gradFill(c, CGPath(ellipseIn: fill, transform: nil), top: 0xFFFFFF, bottom: 0xF2E0B0, rect: fill)
+            ell(c, CGRect(x: fill.midX - 9, y: fill.midY - 5, width: 18, height: 18), 0xE8365D, line: 0x7A1030, w: 3.5)
+            gloss(c, CGRect(x: fill.minX + fill.width * 0.14, y: fill.midY + fill.height * 0.06, width: fill.width * 0.16, height: fill.height * 0.14), 0.9)
+        case .lightningBolt:
+            let b = poly([P(0.62, 0.97), P(0.1, 0.5), P(0.42, 0.5), P(0.3, 0.03), P(0.92, 0.6), P(0.58, 0.6)])
+            fillStroke(c, b, fill: col(0xFFD43B), line: col(0x8A5A00), width: 7)
+            gradFill(c, b, top: 0xFFF19A, bottom: 0xFFB81F, rect: Rc(0, 0, 1, 1))
+            line(c, [P(0.56, 0.88), P(0.28, 0.54)], 0xFFFFFF, 3.5, alpha: 0.85)
+        case .springFlower:
+            let base = Rc(0.18, 0.02, 0.64, 0.12)
+            rr(c, base, 5, 0x6A7AB8, w: 4)
+            let sp = CGMutablePath(); sp.move(to: P(0.5, 0.14))
+            for i in 0..<5 { let y = 0.14 + CGFloat(i) * 0.075; sp.addLine(to: P(i % 2 == 0 ? 0.76 : 0.24, y + 0.04)); sp.addLine(to: P(i % 2 == 0 ? 0.24 : 0.76, y + 0.075)) }
+            sp.addLine(to: P(0.5, 0.56))
+            cpath(c, sp, ink, 10); cpath(c, sp, 0xC8CEDA, 5)
+            flowerHead(c, P(0.5, 0.76), W * 0.5, petal: 0xFF6A8A, centre: 0xFFD43B)
+        case .whoopeeCushion:
+            let p = CGMutablePath(); let n = 36
+            for i in 0..<n { let a = CGFloat(i) / CGFloat(n) * 2 * .pi, rad = 1 + 0.05 * sin(CGFloat(i) * .pi); let pt = CGPoint(x: W * 0.46 + cos(a) * W * 0.44 * rad, y: H * 0.5 + sin(a) * H * 0.4 * rad); i == 0 ? p.move(to: pt) : p.addLine(to: pt) }
+            p.closeSubpath()
+            let nz = CGMutablePath(); nz.addRoundedRect(in: Rc(0.84, 0.36, 0.15, 0.28), cornerWidth: 5, cornerHeight: 5)
+            fillStroke(c, nz, fill: col(0xD04A80), line: col(0x7A1F46), width: 5)
+            fillStroke(c, p, fill: col(0xFF8AB0), line: col(0x7A1F46), width: 6)
+            gradFill(c, p, top: 0xFFB8D0, bottom: 0xE8508A, rect: Rc(0, 0.1, 1, 0.8))
+            c.setStrokeColor(col(0xB03A70, 0.8)); c.setLineWidth(3); c.setLineCap(.round)
+            c.strokeEllipse(in: Rc(0.14, 0.26, 0.64, 0.48))
+            gloss(c, Rc(0.14, 0.58, 0.14, 0.12), 0.7)
+        case .fakeSpider:
+            c.setLineCap(.round); c.setLineJoin(.round)
+            for sx in [-1, 1] as [CGFloat] {
+                for i in 0..<4 {
+                    let yy = 0.82 - CGFloat(i) * 0.19, out = 0.28 + (i == 0 || i == 3 ? 0.1 : 0.2)
+                    let pts = [P(0.5 + sx * 0.12, 0.5 + (yy - 0.5) * 0.2), P(0.5 + sx * out * 1.1, yy + 0.1), P(0.5 + sx * (out + 0.1), yy - 0.18)]
+                    line(c, pts, ink, 8); line(c, pts, 0x2A2A38, 3.5)
+                }
+            }
+            ell(c, Rc(0.28, 0.2, 0.44, 0.5), 0x2A2A38, line: ink, w: 5)
+            ell(c, Rc(0.3, 0.46, 0.4, 0.44), 0x33334A, line: ink, w: 5)
+            for x in [0.38, 0.62] as [CGFloat] { ell(c, Rc(x - 0.07, 0.6, 0.14, 0.18), 0xFFFFFF, line: ink, w: 3); c.setFillColor(col(ink)); c.fillEllipse(in: Rc(x - 0.025, 0.63, 0.05, 0.09)) }
+            gloss(c, Rc(0.4, 0.28, 0.12, 0.08), 0.35)
+        case .bananaPeel:
+            // an eaten banana: open skin, two peeled flaps hanging from the stalk, floor shadow below
+            c.setFillColor(col(0x000000, 0.12)); c.fillEllipse(in: Rc(0.08, 0.0, 0.84, 0.16))
+            func flap(_ x0: CGFloat, _ x1: CGFloat, _ tx: CGFloat, _ ty: CGFloat) {
+                let p = CGMutablePath(); p.move(to: P(x0, 0.62)); p.addQuadCurve(to: P(tx, ty), control: P(x0 + (tx - x0) * 0.2, 0.2)); p.addQuadCurve(to: P(x1, 0.62), control: P(x1 + (tx - x1) * 0.9, 0.5)); p.closeSubpath()
+                fillStroke(c, p, fill: col(0xFFD43B), line: col(0x7A5A00), width: 5)
+                gradFill(c, p, top: 0xFFEE90, bottom: 0xF2B820, rect: Rc(0, 0, 1, 1))
+                let q = CGMutablePath(); q.move(to: P((x0 + x1) / 2, 0.58)); q.addQuadCurve(to: P(tx, ty + 0.06), control: P((x0 + x1) / 2 + (tx - (x0 + x1) / 2) * 0.2, 0.3)); cpath(c, q, 0xE8A820, 2.5)
+            }
+            flap(0.3, 0.5, 0.06, 0.1); flap(0.5, 0.7, 0.94, 0.1)
+            let mid = CGMutablePath(); mid.move(to: P(0.38, 0.5)); mid.addQuadCurve(to: P(0.5, 0.1), control: P(0.36, 0.2)); mid.addQuadCurve(to: P(0.62, 0.5), control: P(0.64, 0.2)); mid.closeSubpath()
+            fillStroke(c, mid, fill: col(0xFFE055), line: col(0x7A5A00), width: 5)
+            let stalk = CGMutablePath(); stalk.move(to: P(0.4, 0.62)); stalk.addLine(to: P(0.6, 0.62)); stalk.addLine(to: P(0.58, 0.9)); stalk.addQuadCurve(to: P(0.46, 0.96), control: P(0.54, 0.98)); stalk.addLine(to: P(0.42, 0.86)); stalk.closeSubpath()
+            fillStroke(c, stalk, fill: col(0xB8A030), line: col(0x5A4A10), width: 5)
+            rr(c, Rc(0.38, 0.52, 0.24, 0.14), 6, 0xFFE055, line: 0x7A5A00, w: 5)
+            gloss(c, Rc(0.43, 0.56, 0.06, 0.04), 0.8)
+        case .icePatch:
+            let r = Rc(0.03, 0.12, 0.94, 0.76)
+            let p = CGMutablePath(); let n = 20
+            for i in 0..<n { let a = CGFloat(i) / CGFloat(n) * 2 * .pi, rad: CGFloat = 0.9 + 0.1 * sin(CGFloat(i) * 2.3)
+                let pt = CGPoint(x: r.midX + cos(a) * r.width / 2 * rad, y: r.midY + sin(a) * r.height / 2 * rad); i == 0 ? p.move(to: pt) : p.addLine(to: pt) }
+            p.closeSubpath()
+            c.addPath(p); c.setStrokeColor(col(0x4A8AC0)); c.setLineWidth(7); c.setLineJoin(.round); c.strokePath()
+            c.addPath(p); c.setFillColor(col(0xBFEBFF)); c.fillPath()
+            gradFill(c, p, top: 0xEAFBFF, bottom: 0x8ACCF0, rect: r)
+            line(c, [P(0.2, 0.55), P(0.36, 0.7)], 0xFFFFFF, 5); line(c, [P(0.4, 0.5), P(0.5, 0.58)], 0xFFFFFF, 5)
+            line(c, [P(0.62, 0.32), P(0.8, 0.5)], 0xFFFFFF, 5, alpha: 0.9)
+            line(c, [P(0.35, 0.34), P(0.5, 0.4), P(0.46, 0.26)], 0x6AA8D8, 2.5)
+        case .snowPile:
+            let p = CGMutablePath(); p.move(to: P(0.02, 0.1))
+            p.addCurve(to: P(0.3, 0.6), control1: P(0.02, 0.4), control2: P(0.14, 0.58)); p.addCurve(to: P(0.52, 0.9), control1: P(0.4, 0.62), control2: P(0.4, 0.9))
+            p.addCurve(to: P(0.74, 0.55), control1: P(0.64, 0.9), control2: P(0.62, 0.58)); p.addCurve(to: P(0.98, 0.1), control1: P(0.88, 0.54), control2: P(0.98, 0.36)); p.closeSubpath()
+            fillStroke(c, p, fill: col(0xFFFFFF), line: col(0x5A8AB8), width: 6)
+            gradFill(c, p, top: 0xFFFFFF, bottom: 0xBCD8F0, rect: Rc(0, 0.1, 1, 0.8))
+            gloss(c, Rc(0.42, 0.6, 0.12, 0.1), 0.8); gloss(c, Rc(0.18, 0.38, 0.08, 0.08), 0.7)
+            for (x, y) in [(0.3, 0.2), (0.62, 0.3), (0.8, 0.18)] as [(CGFloat, CGFloat)] { c.setFillColor(col(0x9ABCE0, 0.8)); c.fillEllipse(in: Rc(x, y, 0.04, 0.05)) }
+        case .snowball:
+            let r = full(W, H).insetBy(dx: 4, dy: 4)
+            ell(c, r, 0xFFFFFF, line: 0x5A8AB8, w: 6)
+            gradFill(c, CGPath(ellipseIn: r, transform: nil), top: 0xFFFFFF, bottom: 0xB4D2EE, rect: r)
+            gloss(c, CGRect(x: r.minX + r.width * 0.2, y: r.minY + r.height * 0.58, width: r.width * 0.22, height: r.height * 0.2), 0.9)
+            c.setFillColor(col(0x9ABCE0, 0.7)); for (x, y) in [(0.55, 0.3), (0.66, 0.42), (0.4, 0.22)] as [(CGFloat, CGFloat)] { c.fillEllipse(in: CGRect(x: r.minX + r.width * x, y: r.minY + r.height * y, width: 6, height: 6)) }
+        case .snowman:
+            ell(c, Rc(0.1, 0.02, 0.8, 0.5), 0xFFFFFF, line: 0x5A8AB8, w: 5); gradFill(c, CGPath(ellipseIn: Rc(0.1, 0.02, 0.8, 0.5), transform: nil), top: 0xFFFFFF, bottom: 0xBCD8F0, rect: Rc(0.1, 0.02, 0.8, 0.5))
+            line(c, [P(0.2, 0.34), P(0.0, 0.5)], ink, 7); line(c, [P(0.2, 0.34), P(0.0, 0.5)], 0x7A5A34, 3.5)
+            line(c, [P(0.8, 0.34), P(1.0, 0.5)], ink, 7); line(c, [P(0.8, 0.34), P(1.0, 0.5)], 0x7A5A34, 3.5)
+            ell(c, Rc(0.2, 0.42, 0.6, 0.38), 0xFFFFFF, line: 0x5A8AB8, w: 5); gradFill(c, CGPath(ellipseIn: Rc(0.2, 0.42, 0.6, 0.38), transform: nil), top: 0xFFFFFF, bottom: 0xC8E0F4, rect: Rc(0.2, 0.42, 0.6, 0.38))
+            rr(c, Rc(0.22, 0.54, 0.56, 0.1), 4, 0xE8365D, line: 0x7A1030, w: 3.5)
+            rr(c, Rc(0.62, 0.44, 0.12, 0.2), 4, 0xE8365D, line: 0x7A1030, w: 3.5)
+            for y in [0.2, 0.34] as [CGFloat] { c.setFillColor(col(ink)); c.fillEllipse(in: Rc(0.46, 0.0 + y * 0.9 + 0.02, 0.08, 0.05)) }
+            rr(c, Rc(0.28, 0.76, 0.44, 0.06), 2, 0x3A2A45, w: 3); rr(c, Rc(0.34, 0.8, 0.32, 0.18), 3, 0x3A2A45, line: 0x1A1A22, w: 3)
+            // face on the head
+            c.setFillColor(col(ink)); c.fillEllipse(in: Rc(0.34, 0.62, 0.07, 0.06)); c.fillEllipse(in: Rc(0.59, 0.62, 0.07, 0.06))
+            let nose = poly([P(0.46, 0.57), P(0.54, 0.57), P(0.5, 0.45)]); fillStroke(c, nose, fill: col(0xFF8A1F), line: col(0x8A3A00), width: 3)
+        case .fish:
+            let body = CGMutablePath(); body.move(to: P(0.96, 0.5)); body.addCurve(to: P(0.2, 0.5), control1: P(0.8, 0.98), control2: P(0.38, 0.9))
+            body.addLine(to: P(0.02, 0.84)); body.addQuadCurve(to: P(0.02, 0.16), control: P(0.1, 0.5)); body.addLine(to: P(0.2, 0.5))
+            body.addCurve(to: P(0.96, 0.5), control1: P(0.38, 0.1), control2: P(0.8, 0.02)); body.closeSubpath()
+            fillStroke(c, body, fill: col(0xFF9A3C), line: col(0x7A3A10), width: 6)
+            gradFill(c, body, top: 0xFFC470, bottom: 0xF0701C, rect: Rc(0, 0, 1, 1))
+            let fin = poly([P(0.4, 0.78), P(0.52, 0.98), P(0.62, 0.74)]); fillStroke(c, fin, fill: col(0xFFD07A), line: col(0x7A3A10), width: 4)
+            c.setStrokeColor(col(0xFFFFFF, 0.8)); c.setLineWidth(4); c.setLineCap(.round); c.move(to: P(0.46, 0.7)); c.addQuadCurve(to: P(0.46, 0.3), control: P(0.4, 0.5)); c.strokePath()
+            ell(c, Rc(0.68, 0.5, 0.15, 0.24), 0xFFFFFF, line: ink, w: 3.5); c.setFillColor(col(ink)); c.fillEllipse(in: Rc(0.73, 0.54, 0.07, 0.14))
+            c.setStrokeColor(col(0x7A3A10)); c.setLineWidth(3); c.move(to: P(0.88, 0.36)); c.addQuadCurve(to: P(0.96, 0.44), control: P(0.9, 0.42)); c.strokePath()
+        case .fishBone:
+            let col_ = 0xF4F2EA as UInt32
+            line(c, [P(0.2, 0.5), P(0.86, 0.5)], ink, 13); line(c, [P(0.2, 0.5), P(0.86, 0.5)], col_, 7)
+            for x in [0.36, 0.48, 0.6, 0.72] as [CGFloat] {
+                for sy in [1, -1] as [CGFloat] { let pts = [P(x, 0.5), P(x - 0.06, 0.5 + sy * 0.34)]; line(c, pts, ink, 11); line(c, pts, col_, 5.5) }
+            }
+            let tail = poly([P(0.22, 0.5), P(0.02, 0.88), P(0.08, 0.5), P(0.02, 0.12)]); fillStroke(c, tail, fill: col(col_), line: col(ink), width: 5)
+            let head = CGMutablePath(); head.move(to: P(0.86, 0.5)); head.addQuadCurve(to: P(0.98, 0.5), control: P(0.9, 0.9)); head.addQuadCurve(to: P(0.86, 0.5), control: P(0.9, 0.1))
+            fillStroke(c, head, fill: col(col_), line: col(ink), width: 5)
+            ell(c, Rc(0.88, 0.46, 0.06, 0.1), ink, line: nil)
+        case .iceCream:
+            let cone = poly([P(0.2, 0.52), P(0.8, 0.52), P(0.5, 0.02)])
+            fillStroke(c, cone, fill: col(0xE8A24A), line: col(0x7A4A18), width: 5)
+            gradFill(c, cone, top: 0xF4C070, bottom: 0xC8802C, rect: Rc(0, 0, 1, 0.55))
+            c.saveGState(); c.addPath(cone); c.clip(); c.setStrokeColor(col(0x9A5A20, 0.7)); c.setLineWidth(3)
+            for i in -3...3 { c.move(to: P(0.5 + CGFloat(i) * 0.12, 0.54)); c.addLine(to: P(0.5 + CGFloat(i) * 0.12 + 0.36, 0.0)); c.move(to: P(0.5 + CGFloat(i) * 0.12, 0.54)); c.addLine(to: P(0.5 + CGFloat(i) * 0.12 - 0.36, 0.0)) }
+            c.strokePath(); c.restoreGState()
+            ell(c, Rc(0.1, 0.4, 0.8, 0.28), 0xFFB8D0, line: 0x8A3A5A, w: 5)
+            ell(c, Rc(0.16, 0.56, 0.68, 0.3), 0xFFF2D8, line: 0x8A6A3A, w: 5)
+            gloss(c, Rc(0.26, 0.72, 0.14, 0.07), 0.9)
+            ell(c, Rc(0.4, 0.84, 0.2, 0.15), 0xE8365D, line: 0x7A1030, w: 4); line(c, [P(0.5, 0.96), P(0.56, 1.0)], 0x4A8A2A, 3)
+        case .mug:
+            let body = CGRect(x: W * 0.05, y: 4, width: W * 0.66, height: H - 8)
+            let hnd = CGMutablePath(); hnd.addEllipse(in: Rc(0.56, 0.28, 0.4, 0.44))
+            c.addPath(hnd); c.setStrokeColor(col(ink)); c.setLineWidth(17); c.strokePath(); c.setStrokeColor(col(0xE8365D)); c.setLineWidth(8); c.addPath(hnd); c.strokePath()
+            let bp = CGPath(roundedRect: body, cornerWidth: 12, cornerHeight: 12, transform: nil)
+            fillStroke(c, bp, fill: col(0xE8365D), line: col(ink), width: 6)
+            gradFill(c, bp, top: 0xFF7090, bottom: 0xC8204A, rect: body)
+            ell(c, CGRect(x: body.minX + 6, y: body.maxY - 14, width: body.width - 12, height: 14), 0x7A4A2A, line: 0x3A2010, w: 3)
+            c.setFillColor(col(0xFFFFFF, 0.9)); c.fill(CGRect(x: body.minX + 6, y: body.midY - 9, width: body.width - 12, height: 14))
+            gloss(c, CGRect(x: body.minX + 8, y: body.minY + body.height * 0.45, width: 8, height: body.height * 0.3), 0.6)
+        case .picnicBasket:
+            let hd = CGMutablePath(); hd.addArc(center: P(0.5, 0.52), radius: W * 0.3, startAngle: 0.1, endAngle: .pi - 0.1, clockwise: false)
+            cpath(c, hd, ink, 13); cpath(c, hd, 0xA8723A, 7)
+            let b = Rc(0.04, 0.02, 0.92, 0.55)
+            let bp = CGPath(roundedRect: b, cornerWidth: 10, cornerHeight: 10, transform: nil)
+            fillStroke(c, bp, fill: col(0xC88A4A), line: col(0x5A3418), width: 6)
+            c.saveGState(); c.addPath(bp); c.clip(); c.setStrokeColor(col(0x8A5A2A, 0.8)); c.setLineWidth(3)
+            for i in 0..<8 { let y = b.minY + CGFloat(i) * b.height / 8; c.move(to: CGPoint(x: b.minX, y: y)); c.addLine(to: CGPoint(x: b.maxX, y: y)) }
+            for i in 0..<10 { let x = b.minX + CGFloat(i) * b.width / 10; c.move(to: CGPoint(x: x, y: b.minY)); c.addLine(to: CGPoint(x: x + 8, y: b.maxY)) }
+            c.strokePath(); c.restoreGState()
+            let lid = poly([P(0.0, 0.62), P(1.0, 0.62), P(0.94, 0.5), P(0.06, 0.5)])
+            fillStroke(c, lid, fill: col(0xFF5A6A), line: col(0x7A1030), width: 5)
+            c.saveGState(); c.addPath(lid); c.clip(); c.setFillColor(col(0xFFFFFF))
+            for i in 0..<7 { c.fill(CGRect(x: CGFloat(i) * W / 7 + 2, y: 0, width: W / 14, height: H)) }; c.restoreGState()
+            c.addPath(lid); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(3.5); c.strokePath()
+        case .cameraFlash:
+            c.setLineCap(.round)
+            for (cc, ww) in [(UInt32(0xFFD04A), CGFloat(8)), (UInt32(0xFFFFFF), CGFloat(4))] {
+                c.setStrokeColor(col(cc)); c.setLineWidth(ww)
+                for i in 0..<12 { let a = CGFloat(i) * .pi / 6, r0 = W * 0.28, r1 = W * (i % 2 == 0 ? 0.48 : 0.4)
+                    c.move(to: CGPoint(x: W / 2 + cos(a) * r0, y: H / 2 + sin(a) * r0)); c.addLine(to: CGPoint(x: W / 2 + cos(a) * r1, y: H / 2 + sin(a) * r1)) }
+                c.strokePath()
+            }
+            softCircle(c, P(0.5, 0.5), W * 0.4, 0xFFFFFF, 1)
+            let sp = sparklePath(P(0.5, 0.5), W * 0.32, 0.12); c.addPath(sp); c.setFillColor(col(0xFFFFFF)); c.fillPath()
+        case .clock:
+            let rl = Rc(0.0, 0.0, 1, 1)
+            for sx in [-1, 1] as [CGFloat] {
+                c.saveGState(); c.translateBy(x: W / 2 + sx * W * 0.3, y: H * 0.86); c.rotate(by: -sx * 0.5)
+                let bell = CGPath(ellipseIn: CGRect(x: -W * 0.14, y: -H * 0.08, width: W * 0.28, height: H * 0.18), transform: nil)
+                fillStroke(c, bell, fill: col(0xFFC21A), line: col(0x7A4A00), width: 4); c.restoreGState()
+            }
+            _ = rl
+            for sx in [-1, 1] as [CGFloat] { line(c, [P(0.5 + sx * 0.28, 0.1), P(0.5 + sx * 0.4, 0.0)], ink, 6) }
+            let r = CGRect(x: W * 0.07, y: H * 0.07, width: W * 0.86, height: H * 0.8)
+            ell(c, r, 0xE8365D, line: ink, w: 6); gradFill(c, CGPath(ellipseIn: r, transform: nil), top: 0xFF7090, bottom: 0xC8204A, rect: r)
+            let f = r.insetBy(dx: W * 0.1, dy: H * 0.1)
+            ell(c, f, 0xFFFDF4, line: 0x7A1030, w: 3.5)
+            for i in 0..<12 { let a = CGFloat(i) * .pi / 6; c.setFillColor(col(ink)); let cx = f.midX + cos(a) * f.width * 0.4, cy = f.midY + sin(a) * f.height * 0.4; c.fillEllipse(in: CGRect(x: cx - 2, y: cy - 2, width: 4, height: 4)) }
+            line(c, [CGPoint(x: f.midX, y: f.midY), CGPoint(x: f.midX, y: f.midY + f.height * 0.32)], ink, 5)
+            line(c, [CGPoint(x: f.midX, y: f.midY), CGPoint(x: f.midX + f.width * 0.22, y: f.midY - f.height * 0.1)], ink, 5)
+            c.setFillColor(col(0xE8365D)); c.fillEllipse(in: CGRect(x: f.midX - 4, y: f.midY - 4, width: 8, height: 8))
+            gloss(c, CGRect(x: r.minX + r.width * 0.14, y: r.midY + r.height * 0.22, width: r.width * 0.14, height: r.height * 0.1), 0.7)
+        case .comb:
+            let spine = CGMutablePath(); spine.addRoundedRect(in: Rc(0.0, 0.5, 1.0, 0.44), cornerWidth: 10, cornerHeight: 10)
+            for i in 0..<14 { let x = 0.03 + CGFloat(i) * 0.067; spine.addRoundedRect(in: Rc(x, 0.04, 0.04, 0.55), cornerWidth: 3, cornerHeight: 3) }
+            c.addPath(spine); c.setStrokeColor(col(ink)); c.setLineWidth(8); c.setLineJoin(.round); c.strokePath()
+            c.addPath(spine); c.setFillColor(col(0xB06BFF)); c.fillPath()
+            gradFill(c, spine, top: 0xD8A8FF, bottom: 0x8A46D8, rect: Rc(0, 0, 1, 1))
+            gloss(c, Rc(0.08, 0.74, 0.3, 0.07), 0.7)
+        case .paperPlane:
+            let wing = poly([P(0.02, 0.62), P(0.98, 0.92), P(0.5, 0.1)]) // left sail
+            fillStroke(c, wing, fill: col(0xFFFFFF), line: col(0x5A6A8A), width: 5)
+            let low = poly([P(0.02, 0.62), P(0.98, 0.92), P(0.52, 0.34)])
+            fillStroke(c, low, fill: col(0xD8E4F4), line: col(0x5A6A8A), width: 4)
+            let keel = poly([P(0.52, 0.34), P(0.98, 0.92), P(0.4, 0.16)])
+            fillStroke(c, keel, fill: col(0xB4C6E4), line: col(0x5A6A8A), width: 4)
+            line(c, [P(0.02, 0.62), P(0.52, 0.34)], 0x5A6A8A, 3)
+        case .rocket:
+            let flame = CGMutablePath(); flame.move(to: P(0.3, 0.2)); flame.addQuadCurve(to: P(0.5, 0.0), control: P(0.34, 0.08)); flame.addQuadCurve(to: P(0.7, 0.2), control: P(0.66, 0.08)); flame.closeSubpath()
+            fillStroke(c, flame, fill: col(0xFF9A1F), line: col(0xB04A00), width: 4)
+            let inner = CGMutablePath(); inner.move(to: P(0.4, 0.2)); inner.addQuadCurve(to: P(0.5, 0.06), control: P(0.42, 0.12)); inner.addQuadCurve(to: P(0.6, 0.2), control: P(0.58, 0.12)); inner.closeSubpath()
+            c.addPath(inner); c.setFillColor(col(0xFFE066)); c.fillPath()
+            for sx in [-1, 1] as [CGFloat] { let fin = poly([P(0.5 + sx * 0.18, 0.55), P(0.5 + sx * 0.46, 0.2), P(0.5 + sx * 0.18, 0.22)]); fillStroke(c, fin, fill: col(0xE8365D), line: col(0x7A1030), width: 5) }
+            let body = CGMutablePath(); body.move(to: P(0.5, 0.99)); body.addCurve(to: P(0.78, 0.5), control1: P(0.72, 0.9), control2: P(0.78, 0.7)); body.addLine(to: P(0.76, 0.2)); body.addLine(to: P(0.24, 0.2)); body.addLine(to: P(0.22, 0.5)); body.addCurve(to: P(0.5, 0.99), control1: P(0.22, 0.7), control2: P(0.28, 0.9)); body.closeSubpath()
+            fillStroke(c, body, fill: col(0xF4F6FA), line: col(ink), width: 6)
+            gradFill(c, body, top: 0xFFFFFF, bottom: 0xC4CCDA, rect: Rc(0, 0.2, 1, 0.8))
+            c.saveGState(); c.addPath(body); c.clip(); c.setFillColor(col(0xE8365D)); c.fill(Rc(0, 0.76, 1, 0.3)); c.restoreGState()
+            c.addPath(body); c.setStrokeColor(col(ink)); c.setLineWidth(3); c.strokePath()
+            ell(c, Rc(0.36, 0.44, 0.28, 0.2), 0x7AD0FF, line: ink, w: 4); gloss(c, Rc(0.4, 0.55, 0.08, 0.06), 0.9)
+        case .net:
+            let ring = Rc(0.08, 0.5, 0.84, 0.46)
+            let bag = CGMutablePath(); bag.move(to: CGPoint(x: ring.minX, y: ring.midY)); bag.addQuadCurve(to: CGPoint(x: ring.maxX, y: ring.midY), control: CGPoint(x: ring.midX, y: ring.midY - ring.height * 0.2))
+            bag.addLine(to: CGPoint(x: ring.maxX - 6, y: ring.midY - 4)); bag.closeSubpath()
+            line(c, [P(0.5, 0.52), P(0.5, 0.0)], ink, 12); line(c, [P(0.5, 0.52), P(0.5, 0.0)], 0xC88A4A, 6)
+            let mesh = CGMutablePath(); mesh.addEllipse(in: ring)
+            c.addPath(mesh); c.setFillColor(col(0xFFFFFF, 0.35)); c.fillPath()
+            c.saveGState(); c.addPath(mesh); c.clip(); c.setStrokeColor(col(0x7A8AA8)); c.setLineWidth(2.2)
+            for i in 0..<7 { let x = ring.minX + CGFloat(i) * ring.width / 6; c.move(to: CGPoint(x: x, y: ring.minY)); c.addLine(to: CGPoint(x: x, y: ring.maxY)) }
+            for i in 0..<5 { let y = ring.minY + CGFloat(i) * ring.height / 4; c.move(to: CGPoint(x: ring.minX, y: y)); c.addLine(to: CGPoint(x: ring.maxX, y: y)) }
+            c.strokePath(); c.restoreGState()
+            c.addPath(mesh); c.setStrokeColor(col(ink)); c.setLineWidth(8); c.strokePath(); c.addPath(mesh); c.setStrokeColor(col(0xC8CEDA)); c.setLineWidth(3.5); c.strokePath()
+        case .blanket:
+            let p = CGMutablePath(); p.move(to: P(0.06, 0.12)); p.addQuadCurve(to: P(0.5, 0.18), control: P(0.26, 0.04)); p.addQuadCurve(to: P(0.94, 0.12), control: P(0.74, 0.3))
+            p.addQuadCurve(to: P(0.92, 0.9), control: P(0.99, 0.5)); p.addQuadCurve(to: P(0.5, 0.84), control: P(0.72, 0.98)); p.addQuadCurve(to: P(0.08, 0.9), control: P(0.28, 0.72)); p.addQuadCurve(to: P(0.06, 0.12), control: P(0.0, 0.5)); p.closeSubpath()
+            fillStroke(c, p, fill: col(0xFF9CC4), line: col(0x7A1F46), width: 6)
+            c.saveGState(); c.addPath(p); c.clip()
+            c.setFillColor(col(0xFFFFFF, 0.55)); for i in 0..<5 { c.fill(CGRect(x: W * (0.14 + CGFloat(i) * 0.19), y: 0, width: W * 0.07, height: H)) }
+            c.setFillColor(col(0xE8508A, 0.5)); for i in 0..<3 { c.fill(CGRect(x: 0, y: H * (0.25 + CGFloat(i) * 0.25), width: W, height: H * 0.07)) }
+            c.restoreGState(); c.addPath(p); c.setStrokeColor(col(0x7A1F46)); c.setLineWidth(3.5); c.strokePath()
+        case .umbrella:
+            let handle = CGMutablePath(); handle.move(to: P(0.5, 0.55)); handle.addLine(to: P(0.5, 0.18)); handle.addArc(center: P(0.4, 0.18), radius: W * 0.1, startAngle: 0, endAngle: -.pi, clockwise: true)
+            cpath(c, handle, ink, 10); cpath(c, handle, 0xC88A4A, 5)
+            let top = CGMutablePath(); top.move(to: P(0.02, 0.5))
+            top.addCurve(to: P(0.5, 0.98), control1: P(0.02, 0.8), control2: P(0.25, 0.98)); top.addCurve(to: P(0.98, 0.5), control1: P(0.75, 0.98), control2: P(0.98, 0.8))
+            for i in 0..<3 { let x1 = 0.98 - CGFloat(i + 1) * 0.32; top.addQuadCurve(to: P(x1, 0.5), control: P(x1 + 0.16, 0.4)) }
+            top.closeSubpath()
+            fillStroke(c, top, fill: col(0xFF6A8A), line: col(0x7A1030), width: 6)
+            c.saveGState(); c.addPath(top); c.clip(); c.setFillColor(col(0xFFFFFF, 0.9))
+            for x in [0.3, 0.7] as [CGFloat] { let w = poly([P(0.5, 1.0), P(x - 0.1 + 0.0, 0.4), P(x + 0.1, 0.4)]); c.addPath(w); c.fillPath() }; c.restoreGState()
+            c.addPath(top); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(3.5); c.strokePath()
+            gloss(c, Rc(0.22, 0.7, 0.14, 0.1), 0.75)
+            c.setFillColor(col(0xFFD43B)); c.fillEllipse(in: Rc(0.47, 0.95, 0.06, 0.05))
+        case .throne:
+            let back = CGMutablePath(); back.move(to: P(0.14, 0.4)); back.addLine(to: P(0.14, 0.82)); back.addLine(to: P(0.26, 0.95)); back.addLine(to: P(0.38, 0.82)); back.addLine(to: P(0.5, 0.98)); back.addLine(to: P(0.62, 0.82)); back.addLine(to: P(0.74, 0.95)); back.addLine(to: P(0.86, 0.82)); back.addLine(to: P(0.86, 0.4)); back.closeSubpath()
+            fillStroke(c, back, fill: col(0xFFC21A), line: col(0x7A4A00), width: 6)
+            gradFill(c, back, top: 0xFFE878, bottom: 0xE8A010, rect: Rc(0, 0.4, 1, 0.6))
+            rr(c, Rc(0.24, 0.42, 0.52, 0.42), 14, 0xE8365D, line: 0x7A1030, w: 5)
+            for (x, y) in [(0.26, 0.9), (0.5, 0.94), (0.74, 0.9)] as [(CGFloat, CGFloat)] { ell(c, Rc(x - 0.04, y - 0.03, 0.08, 0.06), 0x58B8F0, line: 0x1D5C98, w: 3) }
+            rr(c, Rc(0.04, 0.28, 0.2, 0.28), 8, 0xFFC21A, line: 0x7A4A00, w: 5); rr(c, Rc(0.76, 0.28, 0.2, 0.28), 8, 0xFFC21A, line: 0x7A4A00, w: 5)
+            rr(c, Rc(0.1, 0.22, 0.8, 0.22), 8, 0xE8365D, line: 0x7A1030, w: 5)
+            rr(c, Rc(0.12, 0.02, 0.2, 0.24), 6, 0xE8A010, line: 0x7A4A00, w: 5); rr(c, Rc(0.68, 0.02, 0.2, 0.24), 6, 0xE8A010, line: 0x7A4A00, w: 5)
+            gloss(c, Rc(0.28, 0.32, 0.18, 0.05), 0.6)
+        case .ruleBook:
+            let b = Rc(0.08, 0.04, 0.84, 0.92)
+            rr(c, b, 9, 0x2F6AC0, line: ink, w: 6)
+            rr(c, Rc(0.08, 0.04, 0.12, 0.92), 6, 0x1E4A98, line: ink, w: 4)
+            rr(c, Rc(0.28, 0.5, 0.56, 0.36), 6, 0xFFF2D0, line: 0x7A5A30, w: 3.5)
+            let t = text(c, "RULES", in: Rc(0.3, 0.55, 0.52, 0.26), fill: 0xE8365D, outline: nil, serifRounded: true); _ = t
+            for y in [0.42, 0.32, 0.22] as [CGFloat] { line(c, [P(0.3, y), P(y == 0.22 ? 0.6 : 0.8, y)], 0xBFD8FF, 4) }
+            let rib = poly([P(0.7, 0.04), P(0.82, 0.04), P(0.82, -0.0), P(0.76, 0.1), P(0.7, 0.0)], closed: true); _ = rib
+            gloss(c, Rc(0.24, 0.9, 0.3, 0.04), 0.4)
+        case .shoppingBag:
+            let h = CGMutablePath(); h.addArc(center: P(0.5, 0.74), radius: W * 0.22, startAngle: 0.0, endAngle: .pi, clockwise: false)
+            cpath(c, h, ink, 10); cpath(c, h, 0xFFF2D0, 4.5)
+            let b = poly([P(0.1, 0.78), P(0.9, 0.78), P(0.96, 0.04), P(0.04, 0.04)])
+            fillStroke(c, b, fill: col(0xFF7AA8), line: col(0x7A1F46), width: 6)
+            gradFill(c, b, top: 0xFFA8C8, bottom: 0xE85A8A, rect: Rc(0, 0, 1, 0.8))
+            let hp = heartPath(Rc(0.3, 0.22, 0.4, 0.4))
+            fillStroke(c, hp, fill: col(0xFFFFFF), line: col(0x7A1F46), width: 3.5)
+            c.setFillColor(col(0xFFFFFF)); for x in [0.28, 0.72] as [CGFloat] { c.fillEllipse(in: Rc(x - 0.025, 0.68, 0.05, 0.05)) }
+        case .ball:
+            let r = full(W, H).insetBy(dx: 4, dy: 4)
+            let cl = CGPath(ellipseIn: r, transform: nil)
+            ell(c, r, 0xFFFFFF, line: ink, w: 6)
+            c.saveGState(); c.addPath(cl); c.clip()
+            let cols: [UInt32] = [0xFF4A5A, 0xFFD43B, 0x3CB0EA, 0x6BD85A, 0xFF8A1F, 0xB06BFF]
+            for i in 0..<6 { let a0 = CGFloat(i) * .pi / 3, p = CGMutablePath(); p.move(to: CGPoint(x: r.midX, y: r.midY)); p.addArc(center: CGPoint(x: r.midX, y: r.midY), radius: r.width, startAngle: a0, endAngle: a0 + .pi / 3, clockwise: false); p.closeSubpath(); c.addPath(p); c.setFillColor(col(i % 2 == 0 ? cols[i] : 0xFFFFFF)); c.fillPath() }
+            c.setFillColor(col(0xFFFFFF)); c.fillEllipse(in: CGRect(x: r.midX - 8, y: r.midY - 8, width: 16, height: 16))
+            c.restoreGState()
+            c.addPath(cl); c.setStrokeColor(col(ink)); c.setLineWidth(4); c.strokePath()
+            gloss(c, CGRect(x: r.minX + r.width * 0.2, y: r.minY + r.height * 0.6, width: r.width * 0.2, height: r.height * 0.16), 0.85)
+        case .stopwatch:
+            rr(c, Rc(0.4, 0.88, 0.2, 0.1), 3, 0xC8CEDA, w: 4); rr(c, Rc(0.44, 0.78, 0.12, 0.12), 3, 0xA8AEBC, w: 4)
+            line(c, [P(0.8, 0.82), P(0.9, 0.9)], ink, 9); line(c, [P(0.8, 0.82), P(0.9, 0.9)], 0xC8CEDA, 4)
+            let r = CGRect(x: W * 0.05, y: 3, width: W * 0.9, height: H * 0.82)
+            ell(c, r, 0xC8CEDA, line: ink, w: 6); gradFill(c, CGPath(ellipseIn: r, transform: nil), top: 0xF0F2F6, bottom: 0x9AA2B4, rect: r)
+            let f = r.insetBy(dx: W * 0.08, dy: W * 0.08)
+            ell(c, f, 0xFFFDF4, line: 0x4A5060, w: 3.5)
+            let m = CGMutablePath(); m.move(to: CGPoint(x: f.midX, y: f.midY)); m.addArc(center: CGPoint(x: f.midX, y: f.midY), radius: f.width * 0.42, startAngle: .pi / 2, endAngle: -.pi / 6, clockwise: true); m.closeSubpath()
+            c.addPath(m); c.setFillColor(col(0xFF7090, 0.7)); c.fillPath()
+            for i in 0..<12 { let a = CGFloat(i) * .pi / 6; c.setFillColor(col(ink)); c.fillEllipse(in: CGRect(x: f.midX + cos(a) * f.width * 0.42 - 2, y: f.midY + sin(a) * f.height * 0.42 - 2, width: 4, height: 4)) }
+            line(c, [CGPoint(x: f.midX, y: f.midY), CGPoint(x: f.midX, y: f.midY + f.height * 0.38)], 0xE8365D, 4.5)
+            c.setFillColor(col(ink)); c.fillEllipse(in: CGRect(x: f.midX - 4.5, y: f.midY - 4.5, width: 9, height: 9))
+        case .guitar:
+            let neck = CGMutablePath(); neck.addRoundedRect(in: Rc(0.4, 0.46, 0.2, 0.46), cornerWidth: 3, cornerHeight: 3)
+            fillStroke(c, neck, fill: col(0x6A3A18), line: col(ink), width: 5)
+            rr(c, Rc(0.34, 0.86, 0.32, 0.13), 5, 0x8A5A2A, w: 4)
+            for (i, x) in [0.44, 0.5, 0.56].enumerated() { _ = i; line(c, [P(x, 0.5), P(x, 0.9)], 0xE8E8F0, 1.5) }
+            let body = CGMutablePath(); body.addEllipse(in: Rc(0.14, 0.02, 0.72, 0.34)); body.addEllipse(in: Rc(0.22, 0.28, 0.56, 0.3))
+            c.addPath(body); c.setStrokeColor(col(ink)); c.setLineWidth(7); c.setLineJoin(.round); c.strokePath()
+            c.addPath(body); c.setFillColor(col(0xFF9A3C)); c.fillPath()
+            gradFill(c, body, top: 0xFFC470, bottom: 0xE8701C, rect: Rc(0, 0, 1, 0.6))
+            ell(c, Rc(0.36, 0.2, 0.28, 0.17), 0x2A1A10, line: 0x1A1008, w: 3)
+            rr(c, Rc(0.32, 0.1, 0.36, 0.05), 2, 0x6A3A18, w: 3)
+            line(c, [P(0.5, 0.15), P(0.5, 0.5)], 0xE8E8F0, 1.8)
+            gloss(c, Rc(0.2, 0.3, 0.1, 0.07), 0.6)
+        case .bee:
+            for sx in [-1, 1] as [CGFloat] { let w = Rc(sx < 0 ? 0.2 : 0.46, 0.55, 0.34, 0.42); ell(c, w, 0xDDF2FF, line: 0x5A8AB8, w: 4, alpha: 0.9) }
+            let sting = poly([P(0.08, 0.38), P(0.0, 0.3), P(0.1, 0.5)]); fillStroke(c, sting, fill: col(0x3A2A45), line: col(ink), width: 3)
+            let body = Rc(0.08, 0.14, 0.82, 0.58)
+            let bp = CGPath(ellipseIn: body, transform: nil)
+            fillStroke(c, bp, fill: col(0xFFD43B), line: col(ink), width: 6)
+            gradFill(c, bp, top: 0xFFE878, bottom: 0xF2B820, rect: body)
+            c.saveGState(); c.addPath(bp); c.clip(); c.setFillColor(col(0x3A2A45)); c.fill(Rc(0.28, 0.0, 0.12, 1)); c.fill(Rc(0.5, 0.0, 0.12, 1)); c.restoreGState()
+            c.addPath(bp); c.setStrokeColor(col(ink)); c.setLineWidth(3.5); c.strokePath()
+            for x in [0.7, 0.82] as [CGFloat] { ell(c, Rc(x - 0.07, 0.38, 0.14, 0.2), 0xFFFFFF, line: ink, w: 3); c.setFillColor(col(ink)); c.fillEllipse(in: Rc(x - 0.025 + 0.015, 0.43, 0.05, 0.09)) }
+            line(c, [P(0.8, 0.7), P(0.84, 0.86)], ink, 3.5); line(c, [P(0.7, 0.72), P(0.68, 0.88)], ink, 3.5)
+        case .butterfly:
+            for (sy, big) in [(1, true), (-1, false)] as [(CGFloat, Bool)] {
+                for sx in [-1, 1] as [CGFloat] {
+                    let w = CGMutablePath(); let rw: CGFloat = big ? 0.46 : 0.34, rh: CGFloat = big ? 0.42 : 0.34
+                    let cy: CGFloat = 0.5 + sy * (big ? 0.2 : -0.0) - (big ? 0 : 0.2) * 0 , cx = 0.5 + sx * 0.24
+                    let rect = CGRect(x: (cx - rw / 2 + (big ? sx * 0.04 : 0)) * W, y: (big ? 0.5 : 0.08) * H, width: rw * W, height: (big ? rh + 0.08 : rh + 0.1) * H)
+                    _ = cy; w.addEllipse(in: rect)
+                    fillStroke(c, w, fill: col(big ? 0xFF8A3C : 0xFFB84A), line: col(0x7A3A10), width: 5)
+                    gradFill(c, w, top: big ? 0xFFB070 : 0xFFD890, bottom: big ? 0xFF6A2A : 0xF09A2A, rect: rect)
+                    c.setFillColor(col(0xFFFFFF, 0.9)); c.fillEllipse(in: CGRect(x: rect.midX - rect.width * 0.14, y: rect.midY - rect.height * 0.12, width: rect.width * 0.28, height: rect.height * 0.24))
+                }
+            }
+            rr(c, Rc(0.45, 0.2, 0.1, 0.6), 5, 0x3A2A45, line: ink, w: 3)
+            line(c, [P(0.48, 0.8), P(0.38, 0.97)], ink, 3.5); line(c, [P(0.52, 0.8), P(0.62, 0.97)], ink, 3.5)
+        case .rock:
+            let p = CGMutablePath(); p.move(to: P(0.02, 0.1)); p.addLine(to: P(0.0, 0.4)); p.addCurve(to: P(0.32, 0.88), control1: P(0.0, 0.6), control2: P(0.1, 0.84)); p.addCurve(to: P(0.74, 0.92), control1: P(0.46, 0.96), control2: P(0.6, 0.98)); p.addCurve(to: P(1.0, 0.45), control1: P(0.92, 0.88), control2: P(1.0, 0.7)); p.addLine(to: P(0.96, 0.1)); p.closeSubpath()
+            fillStroke(c, p, fill: col(0x9AA0AC), line: col(0x2A2E38), width: 7)
+            gradFill(c, p, top: 0xC8CEDA, bottom: 0x6A7080, rect: Rc(0, 0, 1, 1))
+            line(c, [P(0.3, 0.7), P(0.4, 0.5), P(0.34, 0.36)], 0x4A5060, 3.5); line(c, [P(0.7, 0.6), P(0.62, 0.42)], 0x4A5060, 3.5)
+            gloss(c, Rc(0.12, 0.62, 0.2, 0.12), 0.45)
+        case .scoreCard:
+            let b = Rc(0.06, 0.04, 0.88, 0.92)
+            rr(c, b, 10, 0xFFFFFF, line: 0x7A1030, w: 7)
+            rr(c, Rc(0.14, 0.1, 0.72, 0.8), 7, 0xFFF8E0, line: 0xE8365D, w: 3.5)
+            let t = text(c, "10", in: Rc(0.2, 0.2, 0.6, 0.6), fill: 0xE8365D, outline: 0x7A1030, stroke: 7); _ = t
+            for (x, y) in [(0.2, 0.16), (0.8, 0.84)] as [(CGFloat, CGFloat)] { let st = starPath(P(x, y), W * 0.06, W * 0.027, points: 5); fillStroke(c, st, fill: col(0xFFD43B), line: col(0xB06A10), width: 2.5) }
+        case .bug:
+            for sx in [-1, 1] as [CGFloat] { for y in [0.3, 0.5, 0.7] as [CGFloat] { line(c, [P(0.5 + sx * 0.28, y), P(0.5 + sx * 0.46, y + (y > 0.5 ? 0.1 : y < 0.5 ? -0.1 : 0.0))], ink, 5) } }
+            for sx in [-1, 1] as [CGFloat] { line(c, [P(0.5 + sx * 0.08, 0.84), P(0.5 + sx * 0.18, 0.98)], ink, 4) }
+            let body = Rc(0.14, 0.04, 0.72, 0.78)
+            let bp = CGPath(ellipseIn: body, transform: nil)
+            fillStroke(c, bp, fill: col(0xE8365D), line: col(ink), width: 6)
+            gradFill(c, bp, top: 0xFF7090, bottom: 0xC8204A, rect: body)
+            line(c, [P(0.5, 0.06), P(0.5, 0.78)], 0x3A2A45, 3.5)
+            c.setFillColor(col(0x3A2A45)); for (x, y, r) in [(0.3, 0.55, 0.06), (0.7, 0.55, 0.06), (0.3, 0.3, 0.05), (0.7, 0.3, 0.05)] as [(CGFloat, CGFloat, CGFloat)] { c.fillEllipse(in: CGRect(x: x * W - r * W, y: y * H - r * W, width: r * 2 * W, height: r * 2 * W)) }
+            let hd = Rc(0.3, 0.7, 0.4, 0.28)
+            ell(c, hd, 0x3A2A45, line: ink, w: 5)
+            for x in [0.42, 0.58] as [CGFloat] { c.setFillColor(col(0xFFFFFF)); c.fillEllipse(in: Rc(x - 0.04, 0.8, 0.08, 0.1)) }
+            gloss(c, Rc(0.2, 0.55, 0.12, 0.1), 0.6)
+        case .bigScarf:
+            let band = CGMutablePath(); band.move(to: P(0.04, 0.62)); band.addCurve(to: P(0.5, 0.5), control1: P(0.2, 0.9), control2: P(0.34, 0.3)); band.addCurve(to: P(0.96, 0.58), control1: P(0.68, 0.7), control2: P(0.8, 0.92))
+            band.addLine(to: P(0.96, 0.08)); band.addCurve(to: P(0.5, 0.0), control1: P(0.8, 0.3), control2: P(0.68, 0.0)); band.addCurve(to: P(0.04, 0.12), control1: P(0.34, 0.0), control2: P(0.2, 0.3)); band.closeSubpath()
+            c.saveGState()
+            c.addPath(band); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(8); c.setLineJoin(.round); c.strokePath()
+            c.addPath(band); c.setFillColor(col(0xE8365D)); c.fillPath()
+            c.addPath(band); c.clip()
+            c.setFillColor(col(0xFFFFFF)); for i in 0..<9 { c.fill(CGRect(x: W * (0.04 + CGFloat(i) * 0.11), y: 0, width: W * 0.05, height: H)) }
+            c.restoreGState()
+            c.addPath(band); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(3.5); c.strokePath()
+        default:
+            break
+        }
+    }
+
+    private static func full(_ W: CGFloat, _ H: CGFloat) -> CGRect { CGRect(x: 4, y: 4, width: W - 8, height: H - 8) }
 }

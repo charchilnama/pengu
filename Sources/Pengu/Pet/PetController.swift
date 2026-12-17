@@ -9,8 +9,35 @@ import QuartzCore
 /// Pure decisions live in `PetLogic`; the penguin's look is the brain's job.
 @MainActor
 final class PetController {
-    static let shared = PetController()
-    private init() {}
+    /// The main pet (owns the agent / chat / recap cards). With "a penguin on every screen" on, extra pets live in
+    /// `companions`, one per other display, each pinned to its own screen.
+    static let shared = PetController(isPrimary: true)
+    private let isPrimary: Bool
+    private init(isPrimary: Bool) { self.isPrimary = isPrimary }
+
+    private var companions: [PetController] = []
+    /// When set, this pet stays on that display (roams, is dragged and thrown only there).
+    private var lockedDisplay: CGDirectDisplayID?
+    /// Per-display persistence key suffix ("" for the primary pet).
+    private var keySuffix = ""
+    /// The size factor this pet's window currently uses (the settings value is shared, the window is not).
+    private var appliedScale: CGFloat = 1
+    private var observersInstalled = false
+    /// The display this pet lives on (a visitor's `lockedDisplay` is temporarily the host's display).
+    private var homeDisplay: CGDirectDisplayID?
+    private var stack: PetStack?
+    /// True while the CoupleDirector runs this pet (`pause` then returns `.directed`).
+    private var coupleControlled = false
+    private var faceDir: CGFloat = 1
+    /// This pet's role while it is half of a couple (nil = single penguin).
+    private(set) var coupleRole: CoupleRole?
+    /// Couple chase: small running hops while walking.
+    private var coupleBounce = false
+    /// Last time the cursor was near / moving (user-return detection, primary only).
+    private var lastCursorActive = CACurrentMediaTime()
+    private var pokes = PokeTracker()
+    private var lastRunToHer = 0.0
+    private var syncSleeping = false
 
     // MARK: State
 
@@ -26,6 +53,12 @@ final class PetController {
         /// Thrown: ballistic flight with bounces (PetFlight), ends in `.settled`.
         case flying(FlightState)
         case sleeping
+        /// Couple mode: held in place by the CoupleDirector (no planning, no napping).
+        case directed
+        /// Couple mode: walking to `target` for the CoupleDirector (not cancelled by the cursor or a playing clip).
+        case directedWalk(target: CGFloat, speed: CGFloat)
+        /// Couple mode: held in place, sitting (cosy scenes, naps).
+        case directedSit
     }
 
     private let defaults = UserDefaults.standard
@@ -52,7 +85,7 @@ final class PetController {
 
     private var screenOff = false
     private var locked = false
-    private var observers: [NSObjectProtocol] = []
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var agentCancellables = Set<AnyCancellable>()
     private var steadyMood: AgentMood = .quiet
     private var lastOneShot = Date.distantPast
@@ -76,14 +109,25 @@ final class PetController {
 
     // MARK: Public API
 
-    func start() {
+    /// A penguin on every screen (when more than one display is connected). Default on.
+    var perScreenEnabled: Bool {
+        get { defaults.object(forKey: "pengu.perScreen") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "pengu.perScreen"); reconcileScreens() }
+    }
+
+    func start() { start(on: nil) }
+
+    private func start(on display: NSScreen?) {
         guard panel == nil, let v = PetView.make() else { return }
-        PetPrefs.current = PetPrefs.load(from: defaults)
+        if isPrimary { PetPrefs.current = PetPrefs.load(from: defaults) }
         PetGeometry.scale = PetPrefs.current.scale
+        appliedScale = PetGeometry.scale
+        if let display { lockedDisplay = Self.displayID(display); homeDisplay = lockedDisplay }
         let b = PenguinBrain(renderer: v.renderer)
         v.brain = b
         v.usesFurSetting = true
         let stack = PetStack(petView: v)
+        self.stack = stack
         b.effects = stack.host
         brain = b
         view = v
@@ -97,10 +141,12 @@ final class PetController {
         p.isReleasedWhenClosed = false
         p.contentView = stack
         panel = p
-        AgentCardController.shared.attach(to: p)
-        ChatCardController.shared.attach(to: p)
-        RecapCardController.shared.attach(to: p)   // Recap card
-        FileDropController.shared.attach(to: p)
+        if isPrimary {
+            AgentCardController.shared.attach(to: p)
+            ChatCardController.shared.attach(to: p)
+            RecapCardController.shared.attach(to: p)   // Recap card
+            FileDropController.shared.attach(to: p)
+        }
         observeAgents()
 
         isVisible = defaults.object(forKey: "pengu.visible") as? Bool ?? true
@@ -109,9 +155,76 @@ final class PetController {
         installMonitors()
         installObservers()
         applyRunState()
+        reconcileScreens()
+    }
+
+    // MARK: One penguin per screen
+
+    private static func displayID(_ s: NSScreen) -> CGDirectDisplayID? {
+        (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+
+    private func lockedScreen() -> NSScreen? {
+        guard let id = lockedDisplay else { return nil }
+        return NSScreen.screens.first { Self.displayID($0) == id }
+    }
+
+    /// Primary only: makes sure there is exactly one pet per connected display (or just the primary one when the
+    /// setting is off or there is a single screen).
+    private func reconcileScreens() {
+        guard isPrimary, panel != nil else { return }
+        CoupleDirector.shared.abortVisit()
+        let screens = NSScreen.screens
+        guard perScreenEnabled, screens.count > 1 else {
+            companions.forEach { $0.shutdown() }
+            companions = []
+            lockedDisplay = nil
+            homeDisplay = nil
+            applyCoupleSettings()
+            return
+        }
+        if lockedScreen() == nil {
+            lockedDisplay = nil
+            let cur = screen ?? nearestScreen(CGPoint(x: x, y: y))
+            lockedDisplay = cur.flatMap(Self.displayID)
+            homeDisplay = lockedDisplay
+            if let l = lockedScreen() { screen = l }
+        }
+        let ids = Set(screens.compactMap(Self.displayID))
+        companions.removeAll { c in
+            if let id = c.homeDisplay, ids.contains(id), id != homeDisplay { return false }
+            c.shutdown()
+            return true
+        }
+        let taken = Set(companions.compactMap { $0.homeDisplay } + [homeDisplay].compactMap { $0 })
+        for s in screens {
+            guard let id = Self.displayID(s), !taken.contains(id) else { continue }
+            let c = PetController(isPrimary: false)
+            c.keySuffix = ".\(id)"
+            c.start(on: s)
+            companions.append(c)
+        }
+        applyCoupleSettings()
+    }
+
+    private func shutdown() {
+        timer?.invalidate()
+        timer = nil
+        for m in monitors { NSEvent.removeMonitor(m) }
+        monitors = []
+        for (c, o) in observers { c.removeObserver(o) }
+        observers = []
+        observersInstalled = false
+        agentCancellables.removeAll()
+        panel?.orderOut(nil)
+        panel?.close()
+        panel = nil
+        view = nil
+        brain = nil
     }
 
     func setVisible(_ visible: Bool) {
+        companions.forEach { $0.setVisible(visible) }
         isVisible = visible
         defaults.set(visible, forKey: "pengu.visible")
         guard panel != nil else { return }
@@ -122,11 +235,13 @@ final class PetController {
     /// Plays a reaction clip (Brain/Reactions) now: wakes the pet if needed. Used by the menu bar preview.
     func playReaction(named name: String) {
         guard panel != nil else { return }
+        companions.forEach { $0.playReaction(named: name) }
         if isSleeping { wake() } else { touch() }
         brain?.handle(.react(name))
     }
 
     func sleepNow() {
+        companions.forEach { $0.sleepNow() }
         guard panel != nil else { return }
         switch mode {
         case .sleeping, .dragging, .falling, .flying: return
@@ -137,8 +252,214 @@ final class PetController {
     }
 
     func wakeUp() {
+        companions.forEach { $0.wakeUp() }
         guard isSleeping else { return }
         wake()
+    }
+
+    // MARK: Couple mode
+
+    var coupleEnabled: Bool {
+        get { defaults.object(forKey: "pengu.couple") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "pengu.couple"); reconcileScreens() }
+    }
+    var coupleFrequency: CoupleFrequency {
+        get { (defaults.string(forKey: "pengu.couple.freq")).flatMap(CoupleFrequency.init(rawValue:)) ?? .normal }
+        set { defaults.set(newValue.rawValue, forKey: "pengu.couple.freq"); CoupleDirector.shared.rescheduleNext() }
+    }
+    var coupleScenes: CoupleSceneFrequency {
+        get { defaults.string(forKey: "pengu.couple.scenes").flatMap(CoupleSceneFrequency.init(rawValue:)) ?? .sometimes }
+        set { defaults.set(newValue.rawValue, forKey: "pengu.couple.scenes") }
+    }
+    var coupleVisitLength: CoupleVisitLength {
+        get { defaults.string(forKey: "pengu.couple.length").flatMap(CoupleVisitLength.init(rawValue:)) ?? .normal }
+        set { defaults.set(newValue.rawValue, forKey: "pengu.couple.length") }
+    }
+    /// "Hammer scenes": slapstick scenes with the giant hammer (default on).
+    var coupleHammer: Bool {
+        get { defaults.object(forKey: "pengu.couple.hammer") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "pengu.couple.hammer") }
+    }
+    /// True while the agent / chat card is open (hammer and chase scenes never start then).
+    var coupleCardOpen: Bool { isPrimary && (AgentCardController.shared.isShown || ChatCardController.shared.isShown) }
+    /// False (default): the pet on the first screen is "him"; true: it is "her".
+    var coupleSwapped: Bool {
+        get { defaults.bool(forKey: "pengu.couple.swap") }
+        set { defaults.set(newValue, forKey: "pengu.couple.swap"); applyCoupleSettings() }
+    }
+    /// Panel read-out: every pet (the primary first, then one per extra screen). Only the primary has companions.
+    var panelPets: [PetController] { isPrimary ? [self] + companions : [self] }
+    /// Name of the display this pet lives on (panel read-out).
+    var panelScreenName: String {
+        homeDisplay.flatMap { Self.screen(forDisplay: $0) }?.localizedName ?? NSScreen.main?.localizedName ?? "Screen"
+    }
+    /// True when a couple (two pets, couple mode on) is on screen.
+    var isCoupled: Bool { isPrimary && coupleEnabled && !companions.isEmpty }
+    /// Forces a visit now (panel button); false when it cannot start right now.
+    @discardableResult
+    func callPartner() -> Bool { CoupleDirector.shared.startVisitNow() }
+    /// Plays one catalogue scene now (panel "Play scene").
+    @discardableResult
+    func playScene(_ id: String) -> Bool { CoupleDirector.shared.playNow(id) }
+
+    private var partnerPet: PetController? {
+        guard coupleEnabled else { return nil }
+        if isPrimary { return companions.first }
+        let p = PetController.shared
+        return p.companions.isEmpty ? nil : p
+    }
+
+    /// Primary: gives each pet its role (outfit) and (re)attaches the director to the pair.
+    private func applyCoupleSettings() {
+        guard isPrimary else { return }
+        let pair = coupleEnabled ? companions.first : nil
+        let mine: CoupleRole = coupleSwapped ? .her : .him
+        stack?.setRole(pair == nil ? nil : mine)
+        pair?.stack?.setRole(mine.other)
+        companions.dropFirst().forEach { $0.stack?.setRole(nil) }
+        coupleRole = pair == nil ? nil : mine
+        pair?.coupleRole = mine.other
+        companions.dropFirst().forEach { $0.coupleRole = nil }
+        brain?.personality = pair == nil ? .neutral : (mine == .him ? .him : .her)
+        pair?.brain?.personality = mine.other == .him ? .him : .her
+        companions.dropFirst().forEach { $0.brain?.personality = .neutral }
+        CoupleDirector.shared.attach(primary: pair == nil ? nil : self, partner: pair)
+    }
+
+    /// The partner was poked: sometimes glances over with a wink.
+    private func partnerPoked() {
+        guard panel != nil, !coupleControlled, Double.random(in: 0..<1) < 0.4 else { return }
+        switch mode {
+        case .standing, .sitting, .walking:
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                MainActor.assumeIsolated { self?.brain?.handle(.react("wink")) }
+            }
+        default: break
+        }
+    }
+
+    struct CoupleSnapshot {
+        var x: CGFloat
+        var display: CGDirectDisplayID?
+        var home: CGDirectDisplayID?
+        var range: ClosedRange<CGFloat>
+        var panelWidth: CGFloat
+        /// Awake, on the floor doing its own thing (or already directed), nothing in the way: a visit may start.
+        var ready: Bool
+        /// Dragged / thrown / asleep / hidden / card open: a running visit must stop.
+        var interrupted: Bool
+        var walking: Bool
+        var traveling: Bool
+    }
+
+    var coupleSnapshot: CoupleSnapshot? {
+        guard panel != nil, let s = screen else { return nil }
+        var ready = false, interrupted = false, walking = false, traveling = false
+        let cardOpen = isPrimary && (AgentCardController.shared.isShown || ChatCardController.shared.isShown)
+        switch mode {
+        case .standing, .sitting, .hopping: ready = true
+        case .walking: ready = true; walking = true
+        case .directed: ready = true
+        case .directedWalk: ready = true; walking = true
+        case .directedSit: ready = true
+        case .traveling: traveling = true
+        case .dragging, .falling, .flying, .sleeping: interrupted = true
+        }
+        if cardOpen || !isVisible || suspended { interrupted = true; ready = false }
+        if brain?.wantsToStayStill == true && !coupleControlled { ready = false }
+        return CoupleSnapshot(x: x, display: Self.displayID(s), home: homeDisplay, range: range(s), panelWidth: panelSize.width,
+                              ready: ready, interrupted: interrupted, walking: walking, traveling: traveling)
+    }
+
+    var coupleWalkSpeed: CGFloat { 48 * sc }
+    var coupleCurrentX: CGFloat { x }
+
+    static func screen(forDisplay id: CGDirectDisplayID) -> NSScreen? { NSScreen.screens.first { displayID($0) == id } }
+
+    /// The director takes over this pet (it stops where it stands).
+    func coupleBegin() {
+        coupleControlled = true
+        switch mode {
+        case .dragging, .falling, .flying, .sleeping, .traveling: break
+        default: mode = .directed
+        }
+    }
+
+    /// The director lets go: normal behaviour again (the pet stays where it is).
+    func coupleEnd() {
+        coupleControlled = false
+        coupleBounce = false
+        if case .directed = mode { mode = pause(CACurrentMediaTime()) }
+        if case .directedWalk = mode { mode = pause(CACurrentMediaTime()) }
+        if case .directedSit = mode { mode = pause(CACurrentMediaTime()) }
+        lastInteraction = CACurrentMediaTime()
+        save()
+    }
+
+    /// Walks to `tx`. `speedFactor` 1 = the normal couple stroll (48 pt/s design), ~2 = running; `bounce` adds small hops.
+    func coupleWalk(toX tx: CGFloat, speedFactor: CGFloat = 1, bounce: Bool = false) {
+        guard let s = screen else { return }
+        switch mode {
+        case .dragging, .falling, .flying, .sleeping, .traveling: return
+        default: break
+        }
+        let target = PetLogic.clamp(tx, to: range(s))
+        coupleBounce = bounce
+        mode = .directedWalk(target: target, speed: coupleWalkSpeed * max(0.2, min(3, speedFactor)))
+    }
+
+    /// Sits down in place (the director keeps it there until the next walk or the end of the visit).
+    func coupleSit() {
+        switch mode {
+        case .dragging, .falling, .flying, .sleeping, .traveling: return
+        default: mode = .directedSit
+        }
+        coupleBounce = false
+    }
+
+    /// Stops where it stands.
+    func coupleStop() {
+        switch mode {
+        case .directedWalk, .directedSit: mode = .directed
+        default: break
+        }
+        coupleBounce = false
+    }
+
+    /// Plays the first of `names` that is a known clip (a quiet solo reaction; skipped while busy, asleep or directed).
+    func coupleReact(_ names: [String]) {
+        guard panel != nil, !coupleControlled, let n = names.first(where: { ReactionCatalog.named($0) != nil }) else { return }
+        switch mode {
+        case .standing, .sitting, .walking: touch(); brain?.handle(.react(n))
+        default: break
+        }
+    }
+
+    /// Walks off this screen onto `dest` (the pet is locked to `dest` from now on), landing at x.
+    func coupleTravel(to dest: NSScreen, x tx: CGFloat) {
+        guard let id = Self.displayID(dest) else { return }
+        lockedDisplay = id
+        let r = range(dest)
+        mode = .traveling(start: CACurrentMediaTime(), from: CGPoint(x: x, y: y),
+                          to: CGPoint(x: PetLogic.clamp(tx, to: r), y: floorY(dest)), screen: dest)
+    }
+
+    func coupleFace(_ dir: CGFloat) { faceDir = dir >= 0 ? 1 : -1; touch() }
+
+    func couplePlay(_ clip: String) {
+        touch()
+        brain?.handle(.react(clip))
+    }
+
+    /// Back on its home screen right now (an interrupted visit, a display change).
+    func coupleSnapHome() {
+        guard let id = homeDisplay, let s = Self.screen(forDisplay: id) else { return }
+        lockedDisplay = id
+        screen = s
+        x = PetLogic.clamp(x, to: range(s))
+        y = floorY(s)
+        panel?.setFrameOrigin(NSPoint(x: x, y: y))
+        if case .traveling = mode { mode = .directed }
     }
 
     // MARK: Live settings
@@ -153,12 +474,13 @@ final class PetController {
 
     /// Called by `PenguSettings` after any setting changed: applies size, window level / Spaces and fur quality live.
     func prefsChanged() {
+        companions.forEach { $0.prefsChanged() }
         guard let panel else { return }
         applyWindowPrefs(panel)
         brain?.idleReactions.setFrequency(prefs.idleReactions)
         view?.refreshFurQuality()
         let newScale = prefs.scale
-        if abs(newScale - PetGeometry.scale) > 0.0005 { resize(to: newScale) }
+        if abs(newScale - appliedScale) > 0.0005 { resize(to: newScale) }
         // Re-roll the sleep delay for the new activity level.
         sleepDelay = PetLogic.sleepDelay(minutes: PenguSettings.currentSleepMinutes(), roll: Double.random(in: 0..<1), level: prefs.activity)
     }
@@ -166,9 +488,11 @@ final class PetController {
     /// Changes the pet size around the bottom centre (the feet stay where they are), inside the visible frame.
     private func resize(to newScale: CGFloat) {
         guard let panel else { return }
-        let oldScale = PetGeometry.scale
+        let oldScale = appliedScale
+        PetGeometry.scale = oldScale      // (the setting is shared; read this window's old feet at its own old size)
         let oldFeet = feet
         PetGeometry.scale = newScale
+        appliedScale = newScale
         let size = panelSize
         let s = screen ?? nearestScreen(CGPoint(x: x, y: y))
         var grounded = true
@@ -201,7 +525,7 @@ final class PetController {
         default: break
         }
         panel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
-        AgentCardController.shared.update(petFrame: panel.frame)
+        if isPrimary { AgentCardController.shared.update(petFrame: panel.frame) }
         save()
     }
 
@@ -239,7 +563,7 @@ final class PetController {
             let phase = (note.userInfo?["phase"] as? String).flatMap(SessionPhase.init(rawValue:))
             MainActor.assumeIsolated { self?.attention(phase) }
         }
-        observers.append(n)
+        observers.append((NotificationCenter.default, n))
         let store = SessionStore.shared
         store.objectWillChange
             .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
@@ -248,7 +572,18 @@ final class PetController {
     }
 
     private func attention(_ phase: SessionPhase?) {
-        guard let phase else { return }
+        // The second pet of a couple reacts a beat later, so the two don't move in lockstep.
+        guard isPrimary else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double.random(in: 0.35...0.8)) { [weak self] in
+                MainActor.assumeIsolated { self?.attentionNow(phase) }
+            }
+            return
+        }
+        attentionNow(phase)
+    }
+
+    private func attentionNow(_ phase: SessionPhase?) {
+        guard panel != nil, let phase else { return }
         switch phase {
         case .waitingPermission, .waitingAnswer:
             wakeForAgents()
@@ -258,10 +593,12 @@ final class PetController {
             wakeForAgents()
             lastOneShot = Date()
             brain?.handle(.agent(.finished))
+            if isPrimary { CoupleDirector.shared.trigger(.taskFinished) }
         case .error:
             wakeForAgents()
             lastOneShot = Date()
             brain?.handle(.agent(.error))
+            if isPrimary { CoupleDirector.shared.trigger(.error) }
         default:
             break
         }
@@ -317,6 +654,7 @@ final class PetController {
 
     /// Screen under a point, or the nearest one.
     private func nearestScreen(_ p: CGPoint) -> NSScreen? {
+        if let l = lockedScreen() { return l }
         if let s = screenContaining(p) { return s }
         return NSScreen.screens.min {
             hypot($0.frame.midX - p.x, $0.frame.midY - p.y) < hypot($1.frame.midX - p.x, $1.frame.midY - p.y)
@@ -324,12 +662,13 @@ final class PetController {
     }
 
     private func placeInitially() {
-        var target: NSScreen? = NSScreen.main ?? NSScreen.screens.first
+        var target: NSScreen? = lockedScreen() ?? NSScreen.main ?? NSScreen.screens.first
         var px = (target?.visibleFrame.midX ?? 400) - panelSize.width / 2
-        if defaults.object(forKey: "pengu.posX") != nil, defaults.object(forKey: "pengu.posY") != nil {
-            let sx = defaults.double(forKey: "pengu.posX")
-            let sy = defaults.double(forKey: "pengu.posY")
-            if let s = screenContaining(CGPoint(x: sx + panelSize.width / 2, y: sy + feet.y)) {
+        if defaults.object(forKey: "pengu.posX" + keySuffix) != nil, defaults.object(forKey: "pengu.posY" + keySuffix) != nil {
+            let sx = defaults.double(forKey: "pengu.posX" + keySuffix)
+            let sy = defaults.double(forKey: "pengu.posY" + keySuffix)
+            if let s = screenContaining(CGPoint(x: sx + panelSize.width / 2, y: sy + feet.y)),
+               lockedDisplay == nil || Self.displayID(s) == lockedDisplay {
                 target = s
                 px = sx
             }
@@ -342,13 +681,14 @@ final class PetController {
     }
 
     private func save() {
-        guard let s = screen else { return }
-        defaults.set(Double(x), forKey: "pengu.posX")
-        defaults.set(Double(floorY(s)), forKey: "pengu.posY")
+        guard !coupleControlled, lockedDisplay == homeDisplay, let s = screen else { return }
+        defaults.set(Double(x), forKey: "pengu.posX" + keySuffix)
+        defaults.set(Double(floorY(s)), forKey: "pengu.posY" + keySuffix)
     }
 
     private func screensChanged() {
         guard panel != nil else { return }
+        reconcileScreens()
         switch mode {
         case .dragging, .traveling: return
         default: break
@@ -371,6 +711,30 @@ final class PetController {
         mode = .sleeping
         brain?.handle(.fellAsleep)
         save()
+        if !syncSleeping { partnerPet?.partnerFellAsleep() }
+    }
+
+    /// The partner went to sleep: yawn, and nod off a few seconds later if nothing is going on (both sleep together).
+    private func partnerFellAsleep() {
+        guard panel != nil, !coupleControlled, !isSleeping else { return }
+        let plan = CoupleReactionLogic.plan(.partnerFellAsleep, together: false, roll: Double.random(in: 0..<1))
+        coupleReact(plan.himClips)
+        let delay = plan.sleepFollowDelay ?? 6
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.panel != nil, !self.coupleControlled else { return }
+                let idle = CACurrentMediaTime() - self.lastInteraction > 20
+                switch self.mode {
+                case .standing, .sitting:
+                    guard idle else { return }
+                    self.syncSleeping = true
+                    if let s = self.screen { self.y = self.floorY(s) }
+                    self.fallAsleep()
+                    self.syncSleeping = false
+                default: break
+                }
+            }
+        }
     }
 
     private func wake() {
@@ -387,6 +751,7 @@ final class PetController {
     // MARK: Loop
 
     private func pause(_ now: Double) -> Mode {
+        if coupleControlled { return .directed }
         // GROOVE: a little more eager to move on while music plays (pauses 20 % shorter; Calm / Normal / Lively and the roam
         // bounds are unchanged, off with the groove pref or Reduce motion).
         let eager = GrooveRoam.pauseFactor(grooving: MusicSignal.shared.isPlaying && MusicPrefs.grooveEnabled(), reduceMotion: prefs.reduceMotion)
@@ -440,7 +805,14 @@ final class PetController {
         let dist = hypot(mouse.x - bodyCentre.x, mouse.y - bodyCentre.y)
         let moved = hypot(mouse.x - lastMouse.x, mouse.y - lastMouse.y)
         lastMouse = mouse
-        if PetLogic.isCursorActive(distance: dist, moved: moved, scale: sc) { lastInteraction = now }
+        if PetLogic.isCursorActive(distance: dist, moved: moved, scale: sc) {
+            lastInteraction = now
+            if isPrimary {
+                let away = now - lastCursorActive
+                if away > 900, !coupleControlled { CoupleDirector.shared.trigger(.userReturned) }
+                lastCursorActive = now
+            }
+        }
         let near = PetLogic.noticesCursor(distance: dist, scale: sc)
         let head = PetGeometry.windowHead
 
@@ -461,7 +833,7 @@ final class PetController {
         // The brain and the effects work in design points: offsets, speeds and heights are divided by the pet scale.
         m.cursorOffset = CGVector(dx: (mouse.x - (x + head.x)) / sc, dy: (mouse.y - (y + head.y)) / sc)
         // Stand still while the agent card is open (a card that walks away can't be clicked).
-        let cardOpen = AgentCardController.shared.isShown || ChatCardController.shared.isShown
+        let cardOpen = isPrimary && (AgentCardController.shared.isShown || ChatCardController.shared.isShown)
         let still = brain.wantsToStayStill || cardOpen
         brain.idleReactionsBlocked = cardOpen
         let floor = floorY(scr)
@@ -469,6 +841,32 @@ final class PetController {
         switch mode {
         case .sleeping:
             m.sleeping = true
+
+        case .directed:
+            y = floor
+            m.direction = faceDir
+
+        case .directedSit:
+            y = floor
+            m.sitting = true
+            m.direction = faceDir
+
+        case .directedWalk(let target, let speed):
+            y = floor + (coupleBounce ? abs(sin(now * 9)) * 7 * sc : 0)
+            let dir = PetLogic.direction(from: x, to: target, keeping: m.direction)
+            let r = PetLogic.stepToward(x, target: target, speed: speed, dt: dt)
+            x = r.x
+            m.walking = true
+            m.direction = dir
+            m.speed = speed / sc
+            faceDir = dir
+            if r.arrived {
+                m.walking = false
+                m.speed = 0
+                y = floor
+                coupleBounce = false
+                mode = .directed
+            }
 
         case .dragging:
             m.dragging = true
@@ -602,7 +1000,7 @@ final class PetController {
         }
 
         if panel.frame.origin != NSPoint(x: x, y: y) { panel.setFrameOrigin(NSPoint(x: x, y: y)) }
-        AgentCardController.shared.update(petFrame: panel.frame)
+        if isPrimary { AgentCardController.shared.update(petFrame: panel.frame) }
         motion = m
         view.motion = m
         retimeIfNeeded()
@@ -610,7 +1008,7 @@ final class PetController {
 
     private func startNext(now: Double, scr: NSScreen) {
         let plan = PetLogic.plan(x: x, range: range(scr), roaming: roamingEnabled,
-                                 multiScreen: NSScreen.screens.count > 1, level: prefs.activity,
+                                 multiScreen: lockedDisplay == nil && NSScreen.screens.count > 1, level: prefs.activity,
                                  speedFactor: prefs.walkFactor, scale: sc) { Double.random(in: 0..<1) }
         switch plan.activity {
         case .walk:
@@ -678,7 +1076,7 @@ final class PetController {
             // Right-click on Pengu: the agent card (a plain click stays a poke).
             if PetGeometry.isOverWindowBody(CGPoint(x: m.x - x, y: m.y - y)) {
                 touch()
-                AgentCardController.shared.toggle()
+                if isPrimary { AgentCardController.shared.toggle() }
             }
         default: break
         }
@@ -689,8 +1087,15 @@ final class PetController {
         touch()
         if wasAsleep { wake() }
         brain?.handle(.poke)
+        partnerPet?.partnerPoked()
+        if let role = coupleRole, !coupleControlled {
+            let count = pokes.record(at: CACurrentMediaTime())
+            if role == .her { CoupleDirector.shared.trigger(.pokeHer) }
+            else if pokes.isMany(count) { pokes.reset(); CoupleDirector.shared.trigger(.manyPokesHim) }
+            else { CoupleDirector.shared.trigger(.pokeHim) }
+        }
         // Like Coucou: a click on the pet opens / closes the agent card (the poke reaction still plays).
-        AgentCardController.shared.toggle()
+        if isPrimary { AgentCardController.shared.toggle() }
         RecapCardController.shared.petInteracted()   // Recap: once-a-day evening card
     }
 
@@ -744,13 +1149,14 @@ final class PetController {
     // MARK: Observers
 
     private func installObservers() {
-        guard observers.isEmpty else { return }
+        guard !observersInstalled else { return }
+        observersInstalled = true
         let ws = NSWorkspace.shared.notificationCenter
         let dc = DistributedNotificationCenter.default()
         func add(_ c: NotificationCenter, _ name: Notification.Name, _ f: @escaping @MainActor (PetController) -> Void) {
-            observers.append(c.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            observers.append((c, c.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { if let self { f(self) } }
-            })
+            }))
         }
         add(ws, NSWorkspace.screensDidSleepNotification) { $0.screenOff = true; $0.applyRunState() }
         add(ws, NSWorkspace.screensDidWakeNotification) { $0.screenOff = false; $0.resumed() }

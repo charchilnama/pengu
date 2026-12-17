@@ -9,6 +9,8 @@ import simd
 /// head yaw > 0 looks to screen right; head pitch > 0 looks down.
 @MainActor
 final class PenguinBrain: PetBrain {
+    /// Couple mode: him / her behave a little differently. `.neutral` (default) changes nothing.
+    var personality = CouplePersonality.neutral
     // MARK: tuning
     enum K {
         static let walkYaw = 0.75            // rad, body turn toward travel direction
@@ -130,7 +132,7 @@ final class PenguinBrain: PetBrain {
     // MARK: events
 
     func handle(_ event: PetEvent) {
-        SoundCenter.shared.observe(event)   // SOUNDS: one tiny hook (Sound/SoundCenter.swift)
+        SoundCenter.shared.observe(event, pitch: personality.voicePitch)   // SOUNDS: one tiny hook (Sound/SoundCenter.swift)
         switch event {
         case .poke:
             noteInteraction(fromSleep: false)
@@ -340,13 +342,19 @@ final class PenguinBrain: PetBrain {
         // Random idle reactions: only while idle, awake, standing, nothing else going on and the card closed.
         let idleEligible = calm && microT < 0 && !sitting && mood == .quiet && !idleReactionsBlocked && !wantsToStayStill && !sceneOn
         let wallNow = Date().timeIntervalSinceReferenceDate
-        if let name = idleReactions.tick(dt: dt, eligible: idleEligible && (!automaticReactions || policy.globalGapOK(now: wallNow))),
-           let r = ReactionCatalog.named(name) {
+        if var name = idleReactions.tick(dt: dt, eligible: idleEligible && (!automaticReactions || policy.globalGapOK(now: wallNow))) {
+            // COUPLE: his / her taste in idle clips (weights; empty = the scheduler's uniform pick, untouched)
+            if !personality.idleWeights.isEmpty {
+                let extra = personality.idleWeights.keys.filter { !IdleReactionScheduler.reactions.contains($0) && ReactionCatalog.named($0) != nil }.sorted()
+                name = personality.pickIdle(roll: random(), from: IdleReactionScheduler.reactions + extra) ?? name
+            }
+          if let r = ReactionCatalog.named(name) {
             reactions.play(r)
-            SoundCenter.shared.clipStarted(name)   // SOUNDS
+            SoundCenter.shared.clipStarted(name, pitch: personality.voicePitch)   // SOUNDS
             microT = -1
             autoClip = (name, ReactionPolicy.ambientPriority)
             policy.notePlayed(name, now: wallNow)   // idle clips share the global minimum gap
+          }
         }
         // MUSIC DANCE (2/2): same gates as the idle reactions, except a running dance is fine and a working agent is fine
         // (a waiting question / permission request, an open card, sleeping, drag / flight, scenes and other reactions block it).
@@ -439,7 +447,7 @@ final class PenguinBrain: PetBrain {
             }
             if let play = policy.tick(now: wallNow, ctx: ctx), let r = ReactionCatalog.named(play.clip) {
                 reactions.play(r)
-                SoundCenter.shared.clipStarted(play.clip)   // SOUNDS
+                SoundCenter.shared.clipStarted(play.clip, pitch: personality.voicePitch)   // SOUNDS
                 autoClip = (play.clip, play.priority)
                 microT = -1
             }
@@ -691,6 +699,11 @@ final class PenguinBrain: PetBrain {
         let sway = swayAmp * sin(t * 2.2) + rollAdd + carrySway
         root.rotation.y = Float(yaw)
         root.rotation.z += Float(sway)
+        // COUPLE personality on the walk cycle: waddle sway + per-step lift, faded with the walk blend (neutral adds exactly 0)
+        let cw = CouplePersonality.walkCos(stepPhase: animator.walkStepPhase)
+        persWalkW = BrainMath.approach(persWalkW, walking ? 1 : 0, rate: 8, dt: dt)
+        root.rotation.z += Float(personality.extraWaddleRoll(c: cw) * persWalkW)
+        root.position.y += Float(personality.extraStepLift(c: cw) * persWalkW)
         root.position.y += Float(rootYAdd - sitPose.drop)
         root.rotation.x += Float(sitPose.lean + rx.bodyLean)
         root.rotation.z += Float(rx.rootRoll)
@@ -708,10 +721,13 @@ final class PenguinBrain: PetBrain {
         renderer.pose["body"] = body
 
         var head = np(tr.head)
+        // COUPLE: resting head tilt, fades out while walking / asleep / carried / sitting
+        persTiltW = BrainMath.approach(persTiltW, (walking || sleeping || carried) ? 0 : 1, rate: 5, dt: dt)
+        let persTilt = personality.headTilt * persTiltW
         head.rotation = SIMD3(
             Float(Double(head.rotation.x) * animHeadK + headPitch + headPitchAdd + rx.headPitch + sitPose.headPitch),
             Float(Double(head.rotation.y) * animHeadK + headYaw + headYawAdd + rx.headYaw),
-            Float(Double(head.rotation.z) * animHeadK + headRoll + headRollAdd + rx.headRoll))
+            Float(Double(head.rotation.z) * animHeadK + headRoll + headRollAdd + rx.headRoll + persTilt))
         renderer.pose["head"] = head
 
         let flapW = (agentFlapHz > 0 ? agentFlapHz : flapPhaseBoost > 0 ? flapPhaseBoost : (carried ? 13 : (hopping ? 9 : 5))) * 2 * .pi
@@ -738,7 +754,7 @@ final class PenguinBrain: PetBrain {
         renderer.pose["beak_lower"] = bk
 
         // eyes
-        let blinkOpen = blink.update(dt: dt)
+        let blinkOpen = blink.update(dt: dt * personality.blinkClock)   // COUPLE: blink rate (1 = unchanged)
         let animHappy = animator.pose.happyEyes
         let happyFinal = BrainMath.clamp(max(happy, animHappy, rx.happyEyes), 0, 1)
         renderer.happyEyes = Float(happyFinal)
@@ -751,6 +767,7 @@ final class PenguinBrain: PetBrain {
     }
 
     private var flapPhaseBoost = 0.0
+    private var persWalkW = 0.0, persTiltW = 0.0   // couple personality blend weights
 
     /// Lab / test hook: start one idle micro behaviour now (0 = flipper flap, 1 = happy wiggle, 2 = look over the shoulder).
     func debugStartMicro(kind: Int, sign: Double) {

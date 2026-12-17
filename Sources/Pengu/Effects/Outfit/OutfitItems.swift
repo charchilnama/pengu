@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-// Outfit art: the 9 items drawn with CoreGraphics, ported 1:1 from the approved prototype
+// Outfit art: the 10 items drawn with CoreGraphics, ported 1:1 from the approved prototype
 // (tools/brainlab/out/proto/outfits.html). All coordinates are the prototype's PENGUIN-IMAGE pixels (385x444 crop: eyes at
 // x 127 / 257, y 151, head top y 0, centre x 193). The caller puts the context in the right frame first:
 //  - head / face items: head frame (origin between the eyes, eye spacing 81 canvas px) x 0.623 x translate(-192, -151)
@@ -40,6 +40,7 @@ enum OutfitArt {
         case "scarf": scarf(g, m, pass)
         case "bowtie": bowtie(g, m, pass)
         case "backpack": backpack(g, m, pass)
+        case "hairbow": hairbow(g, m, pass)
         default: break
         }
     }
@@ -592,6 +593,44 @@ enum OutfitArt {
             lin(g, k, [(0, hex(0x6477e0)), (1, hex(0x1a2368))], -14, -16, 14, 16)
             stroke(g, P().m(-8, -9).l(-8, 9), rgba(255, 255, 255, 0.35), 1.6)
         }
+    }
+
+    /// Pink ribbon bow perched on the top-right of the head (the penguin's left), tilted a little; follows the head like the hats.
+    private static func hairbow(_ g: CGContext, _ m: OutfitMotion, _ pass: Pass) {
+        let dy = m.hatY * 1.2, rot = m.hatA * 0.5 + m.tie * 0.15
+        guard pass == .front else { return }   // low and small: no contact shadow
+        g.saveGState(); g.translateBy(x: 0, y: CGFloat(dy))
+        g.translateBy(x: 268, y: 26); g.rotate(by: CGFloat(0.38 + rot))
+        cached(g, "hairbow", CGRect(x: -110, y: -70, width: 220, height: 170)) { g in
+            func wing(_ s: Double) -> P {
+                P().m(s * 8, -4).c(s * 30, -50, s * 84, -62, s * 98, -36).c(s * 108, -10, s * 108, 16, s * 98, 40)
+                    .c(s * 84, 62, s * 30, 38, s * 8, 6).close()
+            }
+            func tail(_ s: Double) -> P {
+                P().m(s * 4, 8).c(s * 14, 28, s * 22, 48, s * 30, 70).l(s * 48, 60).c(s * 44, 44, s * 28, 24, s * 14, 6).close()
+            }
+            for s in [-1.0, 1.0] {   // ribbon tails first, under the wings
+                let t = tail(s)
+                fillShadowed(g, t, hex(0xf06aa0), rgba(80, 0, 40, 0.3), blur: 6, dy: 3)
+                lin(g, t, [(0, hex(0xff9cc4)), (1, hex(0xd9548c))], s * 6, 10, s * 44, 66)
+            }
+            for s in [-1.0, 1.0] {
+                let p = wing(s)
+                fillShadowed(g, p, hex(0xf27eae), rgba(80, 0, 40, 0.35), blur: 8, dy: 4)
+                lin(g, p, [(0, hex(0xffb3d1)), (0.5, hex(0xf27eae)), (1, hex(0xd24d86))], s * 10, -50, s * 90, 50)
+                withClip(g, p) {
+                    for i in 0..<3 { let d = Double(i); stroke(g, P().m(s * 14, -6 + d * 4).q(s * 50, -30 + d * 16, s * 94, -26 + d * 16), rgba(255, 255, 255, 0.3), 3) }
+                    for i in 0..<2 { let d = Double(i); stroke(g, P().m(s * 18, 6 - d * 3).q(s * 55, 20 + d * 8, s * 92, 32 + d * 3), rgba(120, 0, 60, 0.25), 3) }
+                    for (x, y) in [(46.0, -14.0), (70, 4), (56, 18), (80, -22), (36, 6)] { fill(g, P().circle(s * x, y, 2.6), rgba(255, 255, 255, 0.8)) }
+                }
+                inner(g, p, 8, 0.3, 0, 0, 40)
+            }
+            let k = P().rr(-17, -19, 34, 38, [12])
+            fillShadowed(g, k, hex(0xd9568f), rgba(80, 0, 40, 0.4), blur: 5, dy: 3)
+            lin(g, k, [(0, hex(0xf27aab)), (1, hex(0xb53a73))], -15, -17, 15, 17)
+            stroke(g, P().m(-9, -10).l(-9, 10), rgba(255, 255, 255, 0.4), 1.6)
+        }
+        g.restoreGState()
     }
 
     // MARK: BACK ITEM
