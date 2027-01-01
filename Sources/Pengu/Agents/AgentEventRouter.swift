@@ -129,7 +129,7 @@ final class AgentEventRouter: HookMessageHandler {
                 s.phase = .finished
                 if let msg { s.finalMessage = msg }
             }
-            store.post(.finished)
+            store.post(.finished, sessionId: sid)
             // Automatic reactions: how long the turn took decides celebrate (long) vs a small love / wink (short).
             ReactionTrigger.taskFinished(duration: turnStart[sid].map { now.timeIntervalSince($0) }).post()
             turnStart[sid] = nil

@@ -38,6 +38,8 @@ final class PenguinBrain: PetBrain {
     private var pokes = PokeCounter()
 
     private(set) var wantsToStayStill = false
+    /// The playing clip's per-beat window order request (`ReactionPose.inFront`), read by the couple director.
+    private(set) var frontRequest: Bool?
     /// While non-nil the controller clamps the downward fall speed (pt/s): set by a running fall scene, cleared on landing.
     var fallSpeedLimit: CGFloat?
     /// The vector effects overlay this brain drives (fall scenes). nil in tools that have no overlay.
@@ -313,6 +315,7 @@ final class PenguinBrain: PetBrain {
         let agentBusy = finishedT >= 0 || errorT >= 0
         var rx = reactions.update(dt: dt)
         if let sp = sceneRx { rx = sp }
+        frontRequest = rx.inFront
         wantsToStayStill = sceneOn || reacting || yawnT >= 0 || (alertT >= 0 && alertT < K.alertStill) || reactions.staysStill
         let sitting = m.sitting && !sleeping && !carried && !walking && !hopping
 
@@ -758,7 +761,12 @@ final class PenguinBrain: PetBrain {
         let animHappy = animator.pose.happyEyes
         let happyFinal = BrainMath.clamp(max(happy, animHappy, rx.happyEyes), 0, 1)
         renderer.happyEyes = Float(happyFinal)
-        let open = min(eyeScale * rx.eyeOpen * sitPose.eyeOpen, 1.15) * (sleeping ? 1 : blinkOpen) * (1 - happyFinal)
+        let faceClosed = BrainMath.clamp(max(rx.squeeze, rx.lineEyes), 0, 1)
+        let open = min(eyeScale * rx.eyeOpen * sitPose.eyeOpen, 1.15) * (sleeping ? 1 : blinkOpen) * (1 - happyFinal) * (faceClosed > 0.02 ? 0 : 1)
+        renderer.browL = Float(rx.browL); renderer.browR = Float(rx.browR); renderer.browLift = Float(rx.browLift)
+        renderer.squeeze = Float(rx.squeeze); renderer.lineEyes = Float(rx.lineEyes)
+        renderer.tongue = Float(rx.tongue); renderer.tear = Float(rx.tear)
+        renderer.blush = Float(rx.blush); renderer.lidDroop = Float(rx.lidDroop)
         renderer.eyeOpen = Float(max(0, open))
         renderer.gaze = SIMD2(Float(BrainMath.clamp(gx + rx.gazeX, -1, 1)), Float(BrainMath.clamp(gy + rx.gazeY, -1, 1)))
         renderer.shadow = true

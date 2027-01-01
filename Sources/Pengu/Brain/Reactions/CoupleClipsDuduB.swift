@@ -1,592 +1,631 @@
 import Foundation
 import simd
 
-/// Dudu-Bubu style cute couple scenes, batch B. Clips are pure functions of time; see CoupleReactions.swift for the pattern.
-/// Every scene is a `CosyDuo`: "<base>-him" (left pet) and "<base>-her" (right pet, plays the mirrored twin). Both are written
-/// for a partner standing on the screen RIGHT. Shared props are drawn by him only.
+/// Dudu-Bubu couple scenes, batch B (docs/COUPLE_DUDU_PLAN.md section 5: D5 flower gift, D6 share ice cream, D7 feed fish,
+/// D8 share scarf). Rebuilt on BeatKit / ContactKit at the REAL gaps (D5 120 pt, D6 72 pt, D7 90 pt, D8 48 pt; the preview takes px = 2 x pt).
+/// Every scene is a `CosyDuo`: "<base>-him" (left pet) and "<base>-her" (right pet, plays the mirrored twin), both written for a partner on the
+/// screen RIGHT. Sprite x > 0 is toward the partner. A sprite is only drawn in its own window, so each shared prop is drawn by ONE pet.
+/// Content time `u` = BeatKit.hitStop(t): every channel freezes for the hit-stops, `duration` = content + stops.
 enum CoupleClipsDuduB {
     static let all: [any PetReaction.Type] =
         CosyKit.duo(DuduFlowerGift.self) + CosyKit.duo(DuduShareIceCream.self)
         + CosyKit.duo(DuduFeedFish.self) + CosyKit.duo(DuduShareScarf.self)
 }
 
-/// Small animation toolkit for the Dudu scenes.
-enum DB {
-    /// Distance between the two pet centres in model units (preview 150 px).
-    static let G = 1.2
-
+/// Tiny local helpers (BeatKit does the real timing work).
+private enum K {
+    /// Smooth keyframes (t, value), smoothstep between neighbours, clamped outside.
     static func key(_ t: Double, _ k: [(Double, Double)]) -> Double {
         guard let f = k.first, let l = k.last else { return 0 }
         if t <= f.0 { return f.1 }
         if t >= l.0 { return l.1 }
         for i in 1..<k.count where t <= k[i].0 {
             let a = k[i - 1], b = k[i]
-            return a.1 + (b.1 - a.1) * Ease.smooth(t, a.0, b.0)
+            return a.1 + (b.1 - a.1) * BeatKit.ramp(t, a.0, b.0)
         }
         return l.1
     }
-    /// 0 before t0, then rises to 1 with overshoot and rings out (anticipation-free spring).
-    static func settle(_ t: Double, _ t0: Double, f: Double = 2.2, d: Double = 5) -> Double {
-        if t < t0 { return 0 }
-        let u = t - t0
-        return 1 - exp(-d * u) * cos(2 * .pi * f * u)
-    }
-    /// One smooth hop: 0 -> 1 -> 0 between a and b.
-    static func arc(_ t: Double, _ a: Double, _ b: Double) -> Double {
-        guard t > a, t < b else { return 0 }
-        let u = (t - a) / (b - a); return 4 * u * (1 - u)
-    }
-    /// Pulse with soft attack and release.
-    static func pulse(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double {
-        Ease.smooth(t, a, b) * (1 - Ease.smooth(t, b, c))
-    }
-    /// Pop-in scale with overshoot (0 -> ~1.2 -> 1).
-    static func pop(_ t: Double, _ t0: Double, _ d: Double = 0.3) -> Double {
-        if t < t0 { return 0 }
-        let u = min(1, (t - t0) / d)
-        return 1 + 0.25 * sin(u * .pi) * (1 - u) * 2 - (1 - u) * (1 - u) * (1 - u) * 1.0
-    }
-    /// Heart that pops, floats up and fades. Position relative to the anchor.
-    static func heart(_ s: inout [ReactionSprite], _ t: Double, at c: Double, life: Double = 1.1, anchor: SpriteAnchor = .head,
-                      x: Double, y: Double, size: Double, drift: Double = 0.5, sway: Double = 0.06, rot: Double = 0, z: Double = 0.9) {
-        let u = (t - c) / life
-        guard u > 0, u < 1 else { return }
-        let sc = pop(t, c, 0.22)
-        let fade = 1 - Ease.smooth(u, 0.6, 1)
-        s.append(CosyKit.spr(.heart, anchor, x: x + sway * sin(u * 7 + x * 9), y: y + drift * Ease.smooth(u, 0, 1), z: z,
-                             size: size * sc, alpha: fade, rot: rot + 0.15 * sin(u * 6)))
+    static func h(_ t: Double, _ a: Double, _ b: Double, _ r: Double = 0.08) -> Double { BeatKit.hold(t, a, b, ramp: r) }
+    static func arc(_ t: Double, _ a: Double, _ b: Double) -> Double { BeatKit.pulse(t, at: a, width: b - a) }
+    static func pop(_ t: Double, _ a: Double, _ d: Double = 0.22) -> Double { BeatKit.overshoot(t, a, a + d) }
+    static func sn(_ t: Double, _ hz: Double, _ ph: Double = 0) -> Double { sin(2 * .pi * hz * t + ph) }
+    static func spr(_ k: SpriteKind, _ a: SpriteAnchor = .root, x: Double, y: Double, z: Double = 1.0, size: Double,
+                    alpha: Double = 1, rot: Double = 0, front: Bool = true) -> ReactionSprite {
+        CosyKit.spr(k, a, x: x, y: y, z: z, size: size, alpha: alpha, rot: rot, front: front)
     }
 }
 
-// MARK: - 1. flower gift
+// MARK: - D5 flower gift (gap 120 pt)
 
 enum DuduFlowerGift: CosyDuo {
     static let base = "dudu-flower-gift"
     static let title = "Dudu: flower gift"
-    static let duration = 5.8
+    static let hits: [(at: Double, stop: Double)] = [(0.90, 0.08), (2.32, 0.08)]
+    static let content = 3.10
+    static var duration: Double { content + BeatKit.totalStop(hits) }
+    static let G = 2.58                      // 240 px between the pet centres, model units
 
-    /// Her sniff dips (three quick ones).
-    private static func sniff(_ t: Double) -> Double { max(0, sin(2 * .pi * 3.3 * (t - 2.55))) * Ease.bump(t, 2.5, 2.6, 3.3, 3.45) }
-
-    static func hisX(_ t: Double) -> Double {
-        // three shy steps, then back home at the end
-        let u = Ease.clamp01((t - 0.35) / 1.3), n = floor(u * 3), f = u * 3 - n
-        let go = u >= 1 ? 1.0 : (n + Ease.smooth(f, 0, 0.75)) / 3
-        return 0.3 * go * (1 - Ease.smooth(t, 4.7, 5.7))
-    }
-    static func herX(_ t: Double) -> Double {
-        let lean = 0.14 * DB.pulse(t, 2.2, 2.6, 3.9)
-        let hop = 0.34 * Ease.smooth(t, 4.2, 4.5) * (1 - Ease.smooth(t, 4.65, 5.1))
-        return lean + hop
-    }
-    static func herY(_ t: Double) -> Double {
-        0.08 * DB.arc(t, 1.9, 2.2) + 0.3 * DB.arc(t, 4.15, 4.6) + 0.08 * DB.arc(t, 5.0, 5.35) + 0.03 * DB.arc(t, 4.8, 5.0)
-    }
+    static func hisX(_ u: Double) -> Double { K.key(u, [(0, 0), (0.5, 0.3), (2.6, 0.3), (3.05, 0)]) }
+    static func herX(_ u: Double) -> Double { K.key(u, [(0, 0), (1.05, 0), (1.55, 0.3), (2.0, 0.3), (2.32, 0.6), (2.45, 0.6), (2.8, 0.3), (3.08, 0)]) }
+    static func dist(_ u: Double) -> Double { G - hisX(u) - herX(u) }
+    static let handover = 1.95
+    /// Him in front until she dives in for the kiss.
+    static func himFront(_ u: Double) -> Bool { u < 2.2 || u > 2.62 }
 
     static func pose(him: Bool, t: Double) -> ReactionPose {
-        him ? hisPose(t) : herPose(t)
+        let u = BeatKit.hitStop(t, hits: hits)
+        var p = him ? hisPose(u) : herPose(u)
+        p.inFront = him ? himFront(u) : !himFront(u)
+        return p
     }
 
-    static func hisPose(_ t: Double) -> ReactionPose {
+    static func hisPose(_ u: Double) -> ReactionPose {
         var p = ReactionPose()
-        let on = CosyKit.on(t, duration, 0.4)
-        let walk = DB.pulse(t, 0.3, 0.45, 1.7)
-        let u = Ease.clamp01((t - 0.35) / 1.3), f = u * 3 - floor(u * 3)
-        let step = walk * sin(.pi * min(1, f / 0.75)) * (f < 0.75 ? 1 : 0)
-        p.rootX = hisX(t)
-        p.rootY = 0.04 * step
-        p.rootRoll = -0.05 * walk * sin(.pi * 2 * u * 3 * 0.5 + 0.3) // waddle
-        p.feetLiftL = 0.05 * step * (floor(u * 3).truncatingRemainder(dividingBy: 2) == 0 ? 1 : 0)
-        p.feetLiftR = 0.05 * step * (floor(u * 3).truncatingRemainder(dividingBy: 2) == 1 ? 1 : 0)
-        // shy: head down, eyes toward her, flippers tucked behind (hiding the flower)
-        let shy = DB.pulse(t, 0.0, 0.3, 1.9)
-        p.headPitch = 0.14 * shy
-        p.gazeX = 0.5 * shy
-        p.headYaw = 0.25 * shy
-        p.rootYaw = 0.3 * on
-        let hide = DB.pulse(t, 0.0, 0.25, 1.8)
-        p.flipperSwingL = -0.7 * hide; p.flipperSwingR = -0.5 * hide
-        p.flipperRaiseL = 0.1 * hide
-        // anticipation crouch then bow-and-present with overshoot
-        let crouch = DB.pulse(t, 1.55, 1.85, 2.0)
-        p.squash = -0.1 * crouch + 0.07 * DB.pulse(t, 1.95, 2.05, 2.3)
-        p.bodyLean = -0.05 * crouch + 0.3 * DB.settle(t, 1.95, f: 2.0, d: 7) * (1 - Ease.smooth(t, 3.25, 3.7))
-        p.headPitch += 0.12 * DB.settle(t, 2.0, f: 2.0, d: 7) * (1 - Ease.smooth(t, 3.25, 3.7))
-        let present = DB.settle(t, 1.95, f: 2.2, d: 6) * (1 - Ease.smooth(t, 3.3, 3.8))
-        p.flipperSwingL += 1.0 * present
-        p.flipperRaiseL += 0.45 * present
-        p.flipperRaiseR += 0.2 * present
-        // nervous tremble while holding it out
-        p.rootX += 0.006 * Ease.bump(t, 2.3, 2.4, 3.2, 3.4) * sin(t * 42)
-        p.gazeX += 0.3 * present
-        p.eyeOpen = 1 + 0.1 * DB.pulse(t, 2.4, 2.55, 2.9)
-        // after the gift: blushing, rubs the back of his head
-        let blush = DB.pulse(t, 3.5, 3.8, 4.5)
-        p.happyEyes = max(DB.pulse(t, 3.45, 3.75, 4.9), 0) * 0.9
-        p.headRoll += 0.2 * blush * sin(t * 6)
-        p.flipperRaiseR += 1.2 * blush; p.flipperSwingR += 0.3 * blush * sin(t * 9)
-        p.rootRoll += 0.05 * blush * sin(t * 4.5)
-        // the kiss lands: pushed back, pop, wobble
-        let kiss = DB.settle(t, 4.48, f: 2.6, d: 6)
-        let kisson = Ease.smooth(t, 4.48, 4.6) * (1 - Ease.smooth(t, 4.5, 5.6))
-        p.squash += 0.1 * DB.pulse(t, 4.47, 4.55, 4.75) - 0.04 * DB.pulse(t, 4.75, 4.9, 5.2)
-        p.headRoll += 0.3 * (kiss - 1 * 0) * kisson * 0.0 + 0.32 * kisson * cos(2 * .pi * 2.4 * max(0, t - 4.48)) * exp(-3 * max(0, t - 4.48))
-        p.rootRoll += 0.08 * kisson * cos(2 * .pi * 2.4 * max(0, t - 4.48)) * exp(-3 * max(0, t - 4.48))
-        p.eyeOpen += 0.15 * DB.pulse(t, 4.45, 4.5, 4.7)
-        p.happyEyes = max(p.happyEyes, 0.9 * DB.pulse(t, 4.7, 4.95, 5.6))
-        p.headYaw += 0.1 * on
+        p.rootX = hisX(u)
+        // 0.0 to 0.8 shy shuffle in, flower hidden behind his back, worried brows, blush
+        let shy = K.h(u, 0, 0.82, 0.12)
+        p.rootY = 0.06 * (K.arc(u, 0.04, 0.27) + K.arc(u, 0.27, 0.5)) + 0.02 * shy * (1 - cos(u * 14))
+        p.rootRoll = -0.08 * shy * K.sn(u, 2.2)
+        p.headPitch = 0.14 * shy; p.gazeX = 0.5 * shy; p.headYaw = 0.2 * shy
+        p.blush = 0.55 * shy; p.browL = -0.45 * shy; p.browR = -0.45 * shy
+        let hide = K.h(u, 0, 0.7, 0.12)
+        p.flipperSwingL = 0.7 * hide; p.flipperSwingR = 0.6 * hide
+        // 0.55 to 0.9 anticipation: pulls in, then the reveal (hit-stop at 0.9)
+        let an = BeatKit.anticipate(u, at: 0.9, pull: 0.2, snap: 0.07)
+        let pull = max(0, -an)
+        p.bodyLean -= 0.14 * pull; p.squash -= 0.07 * pull; p.headPitch -= 0.1 * pull
+        // 0.9 to 2.0 holds the flower out toward her, turned toward her, hopeful and trembling
+        let rev = K.h(u, 0.8, 1.9, 0.1)
+        p = p.adding(ContactKit.turnToward(rev, yaw: 0.3))
+        p.rootYaw += 0.25 * BeatKit.ramp(u, 0.8, 0.9) * (1 - BeatKit.ramp(u, 0.92, 1.3))   // the turn peaks at 0.55 on the reveal
+        p.flipperRaiseL += 1.05 * rev; p.flipperSwingL -= 0.45 * rev
+        p.bodyLean += 0.16 * rev + 0.05 * BeatKit.wobble(u, at: 0.9)
+        p.headPitch += 0.1 * rev
+        p.browL = -0.45 * shy + 0.3 * rev; p.browR = -0.45 * shy + 0.3 * rev
+        p.eyeOpen *= 1 + 0.1 * K.h(u, 0.9, 1.5, 0.1)
+        p.rootX += 0.008 * K.h(u, 1.0, 1.95, 0.1) * K.sn(u, 7)
+        p.squash += 0.08 * BeatKit.hit(u, at: 0.9, stop: 0, decay: 0.2)
+        // 1.95 to 2.4 she takes it: he gets nervous, blush up
+        p.blush = max(p.blush, 0.8 * K.h(u, 1.8, 3.0, 0.2))
+        let nerv = K.h(u, 1.95, 2.42, 0.1)
+        p.browL -= 0.4 * nerv; p.browR -= 0.4 * nerv; p.gazeX += 0.3 * nerv
+        // the kiss lands at 2.32, he feels it 0.10 s later: stunned pop, squeeze, pushed back, blush full
+        let r = u - BeatKit.reactionDelay
+        let k = BeatKit.hold(r, 2.32, 2.95, ramp: 0.05)
+        p.squeeze = 0.6 * K.h(r, 2.32, 2.7, 0.06)
+        p.blush = max(p.blush, k)
+        p.headRoll += 0.3 * BeatKit.settle(r, at: 2.32, hz: 2.6, damp: 5)
+        p.rootRoll += 0.1 * BeatKit.settle(r, at: 2.32, hz: 2.6, damp: 5)
+        p.squash += 0.1 * BeatKit.hit(r, at: 2.32, stop: 0.05, decay: 0.12) - 0.05 * K.h(r, 2.45, 2.7, 0.1)
+        p.rootYaw += 0.3 * K.h(u, 2.3, 2.95, 0.1)
+        // 2.7 to 3.05 rubs the back of his head, goofy grin; ends flat
+        let rub = K.h(u, 2.65, 2.97, 0.1)
+        p.flipperRaiseR += 1.35 * rub; p.flipperSwingR += 0.3 * rub * K.sn(u, 5)
+        p.happyEyes = max(p.happyEyes, 0.95 * K.h(u, 2.62, 2.98, 0.1))
+        p.headRoll += 0.1 * rub * K.sn(u, 3)
 
         var s: [ReactionSprite] = []
-        // the flower: peeking from behind his back, revealed, held out, then handed over
-        let hx = hisX(t)
-        let hide0 = 1 - Ease.smooth(t, 1.9, 2.0)
-        let peek = 0.04 * sin(t * 9) * Ease.bump(t, 0.4, 0.6, 1.5, 1.7)
-        let toHer = Ease.smooth(t, 3.3, 3.8)
-        let taken = DB.G - herX(t) - hx - 0.42  // her flipper, in his frame
-        let held = 0.62
-        let fx = (held + (taken - held) * toHer) + (-1.0 + 1.0) * 0
-        let fy = 0.95 + 0.07 * toHer
-        let wob = 0.08 * sin(t * 7) * (1 - toHer)
-        if t < 1.95 {
-            // behind his back: a bit of petals showing over his shoulder
-            s.append(CosyKit.spr(.flower, x: -0.42 + peek, y: 1.15, z: -0.6, size: 0.55 * 1.0, rot: 0.35 + 0.1 * sin(t * 5), front: false))
-        } else {
-            let sc = DB.pop(t, 1.95, 0.25)
-            s.append(CosyKit.spr(.flower, x: fx, y: fy + 0.04 * sin(t * 6) * (1 - toHer), z: 1.0, size: 0.62 * sc, rot: -0.15 + wob))
+        // the flower: peeking over his shoulder, then revealed and held out, then drifting toward her hand
+        if u < handover {
+            let reach = dist(handover) - 0.83
+            let fx = K.key(u, [(0.8, -0.4), (0.9, 1.15), (1.25, 1.15), (handover, reach)])
+            let pop = K.pop(u, 0.8, 0.13)
+            let behind = 1 - BeatKit.ramp(u, 0.79, 0.84)
+            if behind > 0.01 {
+                s.append(K.spr(.flower, x: -0.45 + 0.04 * K.sn(u, 1.4) * 1, y: 1.25 + 0.04 * K.sn(u, 2.2), z: -0.6, size: 0.6 * behind,
+                               alpha: behind, rot: 0.35 + 0.08 * K.sn(u, 1.8), front: false))
+            }
+            if u >= 0.8 {
+                s.append(K.spr(.flower, x: fx, y: 1.2 + 0.03 * K.sn(u, 2.2), z: 1.0, size: 1.1 * pop, rot: -0.15 + 0.07 * K.sn(u, 2.5)))
+            }
         }
-        _ = hide0
-        // small hearts: his blush, then the kiss burst
-        DB.heart(&s, t, at: 3.9, anchor: .head, x: 0.1, y: 0.7, size: 0.2, drift: 0.4)
-        for i in 0..<3 {
-            DB.heart(&s, t, at: 4.5 + 0.12 * Double(i), life: 1.0, anchor: .head, x: -0.25 + 0.3 * Double(i), y: 0.75, size: 0.24 + 0.05 * Double(i % 2), drift: 0.55, rot: 0.3 * Double(i - 1))
+        // one small heart pops over his head right after the kiss
+        let hu = (r - 2.34) / 0.9
+        if hu > 0 && hu < 1 {
+            s.append(K.spr(.heartSmall, .head, x: 0.2, y: 0.8 + 0.4 * hu, z: 0.9, size: 0.2 * K.pop(r, 2.34, 0.2), alpha: 1 - BeatKit.ramp(hu, 0.55, 1)))
         }
         p.sprites = s
         return p
     }
 
-    static func herPose(_ t: Double) -> ReactionPose {
+    static func herPose(_ u: Double) -> ReactionPose {
         var p = ReactionPose()
-        let on = CosyKit.on(t, duration, 0.4)
-        p.rootX = herX(t); p.rootY = herY(t)
-        // bouncy idle, gaze away, humming
-        let idle = DB.pulse(t, 0.0, 0.3, 1.8)
-        p.rootRoll = 0.03 * idle * sin(t * 4)
-        p.rootY += 0.012 * idle * (1 - cos(t * 8))
-        p.headRoll = 0.08 * idle * sin(t * 2.5 + 1)
-        p.gazeX = -0.25 * idle
-        p.rootYaw = 0.25 * on
-        // the gasp: eyes wide, stretch, flippers fly to the beak
-        let gasp = DB.pulse(t, 1.85, 1.95, 3.15)
-        p.eyeOpen = 1 + 0.18 * DB.pulse(t, 1.85, 1.95, 2.6)
-        p.squash = 0.14 * DB.pulse(t, 1.85, 1.98, 2.25) - 0.04 * DB.pulse(t, 2.25, 2.4, 2.6)
-        p.beakOpen = 0.2 * DB.pulse(t, 1.88, 1.98, 2.4)
-        p.flipperRaiseL = 0.45 * gasp; p.flipperRaiseR = 0.45 * gasp
-        p.flipperSwingL = 0.95 * gasp; p.flipperSwingR = 0.95 * gasp
-        p.gazeX += 0.7 * gasp
-        p.headYaw = 0.35 * on
-        // sniff: lean toward the flower, head dips, tiny squashes
-        let lean = DB.pulse(t, 2.25, 2.55, 3.4)
-        let sn = sniff(t)
-        p.bodyLean = 0.1 * lean
-        p.headPitch = 0.22 * lean + 0.1 * sn
-        p.squash += -0.04 * sn
-        p.beakOpen += 0.03 * sn
-        p.rootRoll += -0.05 * lean
-        // swoon: sways, cheek flippers, happy eyes, dizzy head roll
-        let sw = DB.pulse(t, 3.3, 3.6, 4.05)
-        p.happyEyes = 0.95 * DB.pulse(t, 3.25, 3.5, 5.3)
-        p.headRoll += -0.3 * sw + 0.05 * sw * sin(t * 5)
-        p.rootRoll += 0.06 * sw * sin(t * 4.5 + 0.5)
-        p.flipperRaiseL += 0.5 * DB.pulse(t, 3.25, 3.5, 4.0)
-        p.flipperRaiseR += 0.55 * DB.pulse(t, 3.25, 3.5, 4.0)
-        p.flipperSwingL += 0.7 * DB.pulse(t, 3.25, 3.5, 4.0); p.flipperSwingR += 0.7 * DB.pulse(t, 3.25, 3.5, 4.0)
-        p.squash += 0.04 * sw * sin(t * 4)
-        // peck-hop: crouch, spring, kiss, land
-        let cr = DB.pulse(t, 3.9, 4.05, 4.2)
-        p.squash += -0.14 * cr + 0.12 * DB.pulse(t, 4.15, 4.25, 4.45)
-        let air = DB.arc(t, 4.15, 4.6)
-        p.bodyLean += 0.16 * air - 0.06 * cr
-        p.headPitch += 0.15 * DB.pulse(t, 4.35, 4.5, 4.62)
-        p.headRoll += -0.1 * air
-        p.flipperRaiseL += 0.55 * air; p.flipperRaiseR += 0.55 * air
-        p.flipperSwingL += 0.5 * DB.pulse(t, 4.2, 4.3, 4.6); p.flipperSwingR += 0.3 * DB.pulse(t, 4.2, 4.3, 4.6)
-        p.feetLiftR = 0.14 * DB.pulse(t, 4.4, 4.5, 4.9)  // the classic leg pop
-        p.happyEyes = max(p.happyEyes, 0.0)
-        p.squash += 0.1 * DB.pulse(t, 4.62, 4.68, 4.85) * -1
-        // aftermath: giggly bounces
-        p.rootRoll += 0.06 * DB.pulse(t, 4.9, 5.1, 5.5) * sin(t * 12)
-        p.flipperRaiseL += 0.4 * DB.pulse(t, 4.7, 4.85, 5.4); p.flipperRaiseR += 0.4 * DB.pulse(t, 4.7, 4.85, 5.4)
-        p.headRoll += -0.2 * DB.pulse(t, 4.7, 4.9, 5.5)
+        p.rootX = herX(u)
+        // 0 to 1.0 unaware: looks the other way, bounces while humming
+        let idle = K.h(u, 0, 1.0, 0.15)
+        p.rootY = 0.03 * idle * (1 - cos(u * 8))
+        p.headRoll = 0.08 * idle * K.sn(u, 0.4, 1); p.gazeX = -0.3 * idle; p.headYaw = -0.15 * idle
+        p.rootRoll = 0.03 * idle * K.sn(u, 0.65)
+        // 1.0 gasp (0.10 after the reveal): wide eyes, brows up, flippers to the beak, a little jump
+        let r = u - BeatKit.reactionDelay
+        let gasp = K.h(r, 0.9, 1.65, 0.07)
+        p.browLift = 0.8 * gasp; p.browL = -0.3 * gasp; p.browR = -0.3 * gasp; p.eyeOpen *= 1 + 0.15 * K.h(r, 0.9, 1.4, 0.07)
+        p.beakOpen = 0.22 * K.h(r, 0.9, 1.25, 0.06)
+        p.flipperRaiseL += 0.5 * gasp; p.flipperRaiseR += 0.5 * gasp
+        p.flipperSwingL -= 0.8 * gasp; p.flipperSwingR -= 0.8 * gasp
+        p.gazeX += 0.7 * gasp; p.headYaw += 0.3 * gasp
+        p.squash += 0.14 * K.h(r, 0.9, 1.1, 0.05) - 0.05 * K.h(r, 1.1, 1.3, 0.08)
+        p.rootY += 0.1 * K.arc(r, 0.9, 1.2)
+        p.rootYaw += 0.4 * K.h(r, 0.95, 2.9, 0.2)
+        // 1.3 to 1.8 sniffs the flower: leans in, three small dips, eyes go to lines, blush ramps
+        let lean = K.h(u, 1.3, 2.0, 0.15)
+        let dips = max(0, sin(2 * .pi * 3.2 * (u - 1.3))) * K.h(u, 1.3, 1.85, 0.05)
+        p.bodyLean += 0.1 * lean; p.headPitch += 0.22 * lean + 0.1 * dips
+        p.squash -= 0.04 * dips
+        p.lineEyes = 0.6 * K.h(u, 1.4, 1.95, 0.12)
+        p.blush = 1.0 * BeatKit.ramp(u, 1.1, 1.9) * (1 - BeatKit.ramp(u, 2.9, 3.08))
+        p.browLift = max(0, p.browLift - 0.5 * lean)
+        // 1.75 to 2.05 takes the flower with her partner-side flipper
+        let take = K.h(u, 1.7, 2.9, 0.15)
+        p.flipperRaiseL += 0.9 * take; p.flipperSwingL -= 0.5 * take
+        // 2.0 to 2.32 crouch, spring, peck at 2.32 (hit-stop), land; she turns her whole body to him
+        let cr = K.h(u, 2.02, 2.14, 0.08)
+        p.squash -= 0.14 * cr; p.squash += 0.12 * K.h(u, 2.14, 2.26, 0.05)
+        let air = K.arc(u, 2.14, 2.58)
+        p.rootY += 0.13 * air
+        let kiss = K.h(u, 2.2, 2.55, 0.06)
+        p = p.adding(ContactKit.turnToward(kiss, yaw: 0.6))
+        p.headRoll -= 0.35 * kiss; p.headPitch += 0.12 * kiss
+        p.bodyLean += 0.1 * air
+        p.flipperRaiseR += 0.5 * air
+        p.feetLiftR += 0.14 * K.arc(u, 2.3, 2.75)        // the classic leg pop
+        p.squash -= 0.06 * K.arc(u, 2.5, 2.7)
+        // 2.5 to 3.05 giggles, flower held under her beak with closed eyes, sways, settles
+        let post = K.h(u, 2.5, 2.96, 0.1)
+        p.happyEyes = 0.95 * K.h(u, 2.45, 2.78, 0.08)
+        p.lineEyes = max(p.lineEyes, 0.7 * K.h(u, 2.7, 2.98, 0.1))
+        p.rootRoll += 0.06 * post * K.sn(u, 3.2); p.headRoll -= 0.15 * post
+        p.squash += 0.03 * post * K.sn(u, 8)
+        p.flipperRaiseL += 0.25 * post
 
         var s: [ReactionSprite] = []
-        // swoon hearts (her head, rising)
-        for i in 0..<5 {
-            DB.heart(&s, t, at: 3.3 + 0.17 * Double(i), life: 1.1, anchor: .head, x: -0.35 + 0.2 * Double(i), y: 0.7, size: 0.22 + 0.06 * Hash.unit(i), drift: 0.7, rot: 0.25 * Hash.signed(i))
+        // from the hand-over on she holds the flower (drawn by her only, no double): hand, then under her beak
+        if u >= handover {
+            let hold = BeatKit.ramp(u, handover, handover + 0.3)
+            let near = K.h(u, 2.55, 3.1, 0.2)
+            let fx = 0.83 + (0.55 - 0.83) * hold - 0.12 * near
+            let fy = 1.2 + (1.1 - 1.2) * hold + 0.55 * near
+            let out = 1 - BeatKit.ramp(u, 2.95, 3.1)
+            s.append(K.spr(.flower, x: fx, y: fy + 0.02 * K.sn(u, 3), z: 1.0, size: 0.95 * out * (1 - 0.1 * hold), alpha: out, rot: -0.15 + 0.25 * near))
         }
-        DB.heart(&s, t, at: 4.6, life: 1.1, anchor: .head, x: 0.55, y: 0.4, size: 0.32, drift: 0.5)
         p.sprites = s
         return p
     }
 }
 
-// MARK: - 2. share an ice cream
+// MARK: - D6 share ice cream (gap 72 pt)
 
 enum DuduShareIceCream: CosyDuo {
     static let base = "dudu-share-icecream"
     static let title = "Dudu: share ice cream"
-    static let duration = 5.2
+    static let hits: [(at: Double, stop: Double)] = [(1.30, 0.08), (2.55, 0.08)]
+    static let content = 3.15
+    static var duration: Double { content + BeatKit.totalStop(hits) }
+    static let G = 1.61                      // 150 px
 
-    static func x(_ t: Double) -> Double { 0.2 * DB.pulse(t, 0.0, 0.7, 4.4) * (1 - Ease.smooth(t, 4.4, 5.1)) }
-    static func lick(_ t: Double, _ c: Double) -> Double { DB.pulse(t, c - 0.18, c, c + 0.22) }  // dip amount 0..1
+    // both step APART first (at 150 px the bodies overlap), lean in to lick, then lunge together for the bump
+    static func hisX(_ u: Double) -> Double {
+        K.key(u, [(0, 0), (0.35, -0.28), (2.2, -0.28), (2.55, -0.06), (2.75, -0.06), (3.1, 0)]) + 0.32 * lick(u, 1.30) + 0.34 * K.h(u, 1.8, 2.28, 0.1)
+    }
+    static func herX(_ u: Double) -> Double {
+        K.key(u, [(0, 0), (0.35, -0.28), (2.2, -0.28), (2.55, -0.06), (2.75, -0.06), (3.1, 0)]) + 0.32 * lick(u, 0.85) + 0.12 * K.h(u, 1.8, 2.28, 0.1)
+    }
+    static func dist(_ u: Double) -> Double { G - hisX(u) - herX(u) }
+    static func himFront(_ u: Double) -> Bool { true }
 
     static func pose(him: Bool, t: Double) -> ReactionPose {
-        him ? hisPose(t) : herPose(t)
+        let u = BeatKit.hitStop(t, hits: hits)
+        var p = him ? hisPose(u) : herPose(u)
+        p.inFront = him ? himFront(u) : !himFront(u)
+        return p
     }
 
-    static func hisPose(_ t: Double) -> ReactionPose {
+    /// Dip of a licker's head, 0...1 around centre c.
+    static func lick(_ u: Double, _ c: Double) -> Double { K.h(u, c - 0.2, c, 0.08) * (1 - BeatKit.ramp(u, c, c + 0.22)) }
+
+    static func hisPose(_ u: Double) -> ReactionPose {
         var p = ReactionPose()
-        let on = CosyKit.on(t, duration, 0.5)
-        let come = DB.pulse(t, 0.0, 0.7, 4.5)
-        p.rootX = x(t)
-        p.rootYaw = 0.4 * on; p.headYaw = 0.25 * on; p.gazeX = 0.5 * on
-        p.rootRoll = -0.04 * come
-        // flipper holds the cone
-        let hold = DB.pulse(t, 0.3, 0.7, 4.4)
-        p.flipperRaiseL = 0.5 * hold; p.flipperSwingL = 0.9 * hold
-        p.flipperRaiseR = 0.1 * hold
-        // licks at 1.2 and 2.45, big hungry first look
-        let wait = DB.pulse(t, 0.7, 0.9, 1.1)
-        p.headPitch = -0.1 * wait
-        p.eyeOpen = 1 + 0.12 * wait
-        for (c, amp) in [(1.2, 1.0), (2.5, 1.1)] {
-            let l = lick(t, c)
-            p.headPitch += 0.3 * amp * l
-            p.bodyLean += 0.05 * l
-            p.squash += -0.04 * l + 0.04 * DB.pulse(t, c + 0.2, c + 0.3, c + 0.55)
-            p.beakOpen += 0.14 * DB.pulse(t, c - 0.1, c - 0.02, c + 0.1)
-            p.happyEyes = max(p.happyEyes, 0.5 * DB.pulse(t, c + 0.1, c + 0.3, c + 0.7))
-        }
-        // hers: he watches and waits (small bounce when she licks)
-        let hl = lick(t, 1.9) + lick(t, 3.0)
-        p.rootY += 0.025 * hl
-        // the smear: surprise, then giggle (shoulder shake), covers beak
-        let gig = DB.pulse(t, 3.3, 3.5, 4.15)
-        p.squash += 0.045 * gig * sin(t * 50) + 0.03 * DB.pulse(t, 3.2, 3.3, 3.5)
-        p.happyEyes = max(p.happyEyes, 0.95 * DB.pulse(t, 3.3, 3.5, 4.8))
-        p.headRoll += 0.15 * gig
-        p.flipperRaiseR += 0.5 * gig; p.flipperSwingR += 0.9 * gig
-        // wipe: leans in, sweeps the free flipper over her face twice
-        let wp = DB.pulse(t, 3.75, 3.9, 4.45)
-        p.rootX += 0.07 * wp
-        p.bodyLean += 0.08 * wp
-        p.flipperRaiseR += (0.5 - 0.5) * 0 + 0.9 * wp
-        p.flipperSwingR += (0.5 + 0.35 * sin(t * 18)) * wp - 0.9 * gig * wp
-        p.happyEyes = max(p.happyEyes, 0.0)
-        // heart pop beat: little hop together
-        p.rootY += 0.1 * DB.arc(t, 4.5, 4.9)
-        p.squash += 0.08 * DB.pulse(t, 4.45, 4.55, 4.75) - 0.05 * DB.pulse(t, 4.4, 4.45, 4.5)
+        p.rootX = hisX(u)
+        // 0 to 0.5 the cone appears: he holds it with the partner-side flipper, eyes wide, brows up
+        let hold = K.h(u, 0.15, 2.95, 0.2)
+        p = p.adding(ContactKit.turnToward(K.h(u, 0.1, 3.0, 0.25), yaw: 0.4))
+        p.flipperRaiseL += 0.7 * hold; p.flipperSwingL -= 0.55 * hold
+        let see = K.h(u, 0.05, 0.9, 0.12)
+        p.eyeOpen *= 1 + 0.13 * see; p.browLift = 0.6 * see; p.gazeY = -0.2 * see
+        p.rootY = 0.03 * K.arc(u, 0.05, 0.4)
+        // 0.45 to 1.1 she licks first, he waits like a puppy (brows sad, tiny hop on her lick)
+        let wait = K.h(u, 0.55, 1.05, 0.1)
+        p.browL -= 0.45 * wait; p.browR -= 0.45 * wait
+        p.rootY += 0.03 * lick(u, 0.85)
+        p.headRoll += 0.12 * wait * K.sn(u, 1.2)
+        // 1.0 to 1.3 anticipation, lick at 1.30 (hit-stop: the cone swings into her beak)
+        let an = BeatKit.anticipate(u, at: 1.30, pull: 0.16, snap: 0.06)
+        let pull = max(0, -an)
+        p.headPitch -= 0.14 * pull; p.bodyLean -= 0.06 * pull; p.squash -= 0.05 * pull
+        p.headPitch += 0.32 * lick(u, 1.30) * 1.0
+        p.beakOpen += 0.16 * K.h(u, 1.2, 1.3, 0.05)
+        p.tongue = 0.8 * K.h(u, 1.24, 1.42, 0.05)
+        p.rootYaw += 0.12 * K.h(u, 1.2, 1.8, 0.1)
+        // 1.45 to 2.0 giggles at the smear (squash shake, happy eyes, beak open), 1.75 to 2.3 wipes it off her beak
+        let gig = K.h(u, 1.42, 2.05, 0.08)
+        p.squash += 0.045 * gig * K.sn(u, 9) + 0.04 * BeatKit.hit(u, at: 1.38, stop: 0, decay: 0.12)
+        p.happyEyes = 1.0 * K.h(u, 1.45, 2.3, 0.1) * (1 - K.h(u, 2.2, 2.5, 0.1))
+        p.beakOpen += 0.14 * gig
+        p.rootRoll += 0.04 * gig * K.sn(u, 8)
+        let wipe = K.h(u, 1.8, 2.28, 0.1)
+        p = p.adding(ContactKit.reachHead(partnerHeight: 0, wipe))
+        p.tongue = max(p.tongue, 0.9 * K.h(u, 1.95, 2.18, 0.05)); p.beakOpen += 0.12 * K.h(u, 1.92, 2.2, 0.05)
+        p.rootX -= 0.34 * wipe                                       // already counted in hisX
+        p.flipperSwingL += 0.3 * wipe * K.sn(u, 5.5)
+        // 2.2 to 2.55 both lean back, then lunge at the cone: heads bump (hit-stop 2.55)
+        let an2 = BeatKit.anticipate(u, at: 2.55, pull: 0.2, snap: 0.07)
+        let pull2 = max(0, -an2)
+        p.bodyLean -= 0.1 * pull2; p.squash -= 0.05 * pull2; p.rootRoll += 0.1 * pull2
+        let bump = K.h(u, 2.5, 2.9, 0.06)
+        p.rootRoll -= 0.08 * bump; p.headRoll -= 0.14 * bump
+        p.headPitch += 0.05 * K.h(u, 2.46, 2.6, 0.06)
+        p.beakOpen += 0.18 * K.h(u, 2.42, 2.56, 0.05)
+        p.tongue = max(p.tongue, 0.7 * K.h(u, 2.44, 2.58, 0.05))
+        // 2.6 to 3.1 shared laugh, cheeks together, then neutral
+        let r = u - BeatKit.reactionDelay * 0.5
+        p.squeeze = 0.5 * K.h(r, 2.55, 2.85, 0.06)
+        p.blush = 0.8 * K.h(u, 2.2, 3.0, 0.2)
+        p.happyEyes = max(p.happyEyes, 1.0 * K.h(u, 2.82, 3.03, 0.06))
+        p.squash += 0.05 * K.h(u, 2.6, 2.95, 0.06) * K.sn(u, 9)
 
         var s: [ReactionSprite] = []
-        // shared ice cream, held between them, drawn by him only. It dips toward the licker and wobbles.
-        let d = DB.G - x(t) * 2
-        let toHer = Ease.smooth(t, 3.7, 4.0) * (1 - Ease.smooth(t, 4.4, 4.5))
-        var cx = d * 0.5 + d * 0.12 * toHer
-        let cy = 1.15 + 0.03 * sin(t * 3)
-        var rot = 0.0
-        for (c, dir) in [(1.2, -1.0), (1.9, 1.0), (2.5, -1.0), (3.0, 1.0)] {
-            let l = lick(t, c)
-            rot += dir * 0.18 * l * -1  // tips away from the licker
-            cx += -dir * 0.03 * l
+        // the cone: drawn by him only, held between the two pets; it leans away from each licker and is bitten away at the end
+        let cx = dist(u) / 2
+        let appear = K.pop(u, 0.05, 0.3)
+        let eat = 1 - BeatKit.ramp(u, 2.95, 3.1)
+        var rot = 0.04 * K.sn(u, 1.1)
+        var shift = 0.0
+        rot += 0.2 * lick(u, 0.85) * BeatKit.ramp(u, 0.6, 0.7)             // she licks, it tips away from her
+        // his lick (1.30): the cone swings right into her beak and stays there while she freezes
+        let smoosh = K.h(u, 1.24, 1.5, 0.05)
+        let low = K.h(u, 1.75, 2.3, 0.12)                          // she holds it low while he wipes
+        rot -= 0.3 * smoosh; shift += 0.45 * smoosh + 0.5 * low
+        let bumpc = K.h(u, 2.5, 2.95, 0.06)
+        let sq = 1 - 0.1 * K.h(u, 2.55, 2.75, 0.04)
+        s.append(K.spr(.iceCream, x: cx + shift, y: 1.2 + 0.02 * K.sn(u, 2.4) + 0.06 * bumpc - 0.25 * low, z: 1.0, size: 1.3 * appear * eat * sq, alpha: eat, rot: rot))
+        // one small heart at the shared laugh
+        let hu = (u - 2.7) / 0.7
+        if hu > 0 && hu < 1 {
+            s.append(K.spr(.heartSmall, .root, x: dist(u) / 2, y: 2.6 + 0.3 * hu, z: 0.9, size: 0.2 * K.pop(u, 2.7, 0.2), alpha: 1 - BeatKit.ramp(hu, 0.5, 1)))
         }
-        rot += 0.04 * sin(t * 4.3)
-        let appear = DB.pop(t, 0.35, 0.35)
-        let gone = 1 - Ease.smooth(t, 4.5, 4.95)
-        s.append(CosyKit.spr(.iceCream, x: cx, y: cy, z: 1.0, size: 0.85 * appear * gone, rot: rot))
-        // sparkles at each lick
-        for c in [1.2, 1.9, 2.5, 3.0] {
-            let u = (t - c) / 0.5
-            if u > 0 && u < 1 {
-                s.append(CosyKit.spr(.sparkle, x: cx, y: cy + 0.35, z: 1.1, size: 0.22 * sin(u * .pi), alpha: 1 - u, rot: u * 2))
-            }
-        }
-        // heart pop at the end, in the middle between the faces
-        DB.heart(&s, t, at: 4.55, life: 0.9, anchor: .root, x: d * 0.5, y: 2.2, size: 0.45, drift: 0.5, sway: 0.03)
-        DB.heart(&s, t, at: 4.7, life: 0.9, anchor: .root, x: d * 0.5 - 0.25, y: 2.0, size: 0.25, drift: 0.5)
-        DB.heart(&s, t, at: 4.78, life: 0.9, anchor: .root, x: d * 0.5 + 0.28, y: 2.05, size: 0.22, drift: 0.5)
         p.sprites = s
         return p
     }
 
-    static func herPose(_ t: Double) -> ReactionPose {
+    static func herPose(_ u: Double) -> ReactionPose {
         var p = ReactionPose()
-        let on = CosyKit.on(t, duration, 0.5)
-        p.rootX = x(t)
-        p.rootYaw = 0.4 * on; p.headYaw = 0.25 * on; p.gazeX = 0.5 * on
-        let hold = DB.pulse(t, 0.3, 0.7, 4.4)
-        p.flipperRaiseL = 0.5 * hold; p.flipperSwingL = 0.9 * hold
-        // bouncy: waits on her toes, bounces every lick of his
-        p.rootY = 0.015 * hold * (1 - cos(t * 9)) + 0.04 * (lick(t, 1.2) + lick(t, 2.5))
-        p.headRoll = 0.12 * hold * sin(t * 2.2)
-        p.rootRoll = -0.03 * hold
-        for c in [1.9, 3.0] {
-            let l = lick(t, c)
-            p.headPitch += 0.32 * l
-            p.bodyLean += 0.05 * l
-            p.squash += -0.05 * l + 0.05 * DB.pulse(t, c + 0.2, c + 0.3, c + 0.55)
-            p.beakOpen += 0.15 * DB.pulse(t, c - 0.1, c - 0.02, c + 0.1)
-            p.happyEyes = max(p.happyEyes, 0.6 * DB.pulse(t, c + 0.1, c + 0.3, c + 0.7))
-            p.rootY += 0.05 * DB.arc(t, c + 0.15, c + 0.45)
-        }
-        // smear: freezes, eyes wide, then scrunches while he wipes
-        let fr = DB.pulse(t, 3.1, 3.2, 3.8)
-        p.eyeOpen = 1 + 0.1 * fr
-        p.headPitch += -0.08 * fr
-        p.squash += 0.05 * DB.pulse(t, 3.1, 3.18, 3.3)
-        p.gazeY -= 0.4 * fr
-        let wipe = DB.pulse(t, 3.75, 3.9, 4.45)
-        p.eyeOpen = min(p.eyeOpen, 1 - 0.75 * wipe)
-        p.headRoll += -0.22 * wipe + 0.06 * wipe * sin(t * 18)
-        p.squash += -0.04 * wipe
-        p.rootX += -0.03 * wipe
-        // delighted after
-        p.happyEyes = max(p.happyEyes, 0.95 * DB.pulse(t, 4.4, 4.55, 5.0))
-        p.rootY += 0.12 * DB.arc(t, 4.5, 4.9)
-        p.squash += 0.08 * DB.pulse(t, 4.45, 4.55, 4.75) - 0.06 * DB.pulse(t, 4.35, 4.42, 4.5)
-        p.flipperRaiseL += 0.5 * DB.pulse(t, 4.4, 4.6, 4.9); p.flipperRaiseR += 0.9 * DB.pulse(t, 4.4, 4.6, 4.9)
+        p.rootX = herX(u)
+        // 0 to 0.5 holds the cone too, wide eyes, bouncy on her toes
+        let hold = K.h(u, 0.15, 2.95, 0.2)
+        p = p.adding(ContactKit.turnToward(K.h(u, 0.1, 3.0, 0.25), yaw: 0.4))
+        p.flipperRaiseL += 0.7 * hold; p.flipperSwingL -= 0.55 * hold
+        let see = K.h(u, 0.05, 0.85, 0.12)
+        p.eyeOpen *= 1 + 0.13 * see; p.browLift = 0.6 * see; p.gazeY = -0.2 * see
+        p.rootY = 0.015 * hold * (1 - cos(u * 9)) * K.h(u, 0, 1.2, 0.1) + 0.04 * K.arc(u, 0.05, 0.4)
+        // 0.55 to 1.05 she licks first: windup, dip, tongue; happy
+        let an0 = BeatKit.anticipate(u, at: 0.85, pull: 0.14, snap: 0.06)
+        let pull0 = max(0, -an0) * K.h(u, 0, 0.95, 0.02)
+        p.headPitch -= 0.12 * pull0; p.squash -= 0.05 * pull0
+        p.headPitch += 0.34 * lick(u, 0.85)
+        p.tongue = 0.85 * K.h(u, 0.8, 1.0, 0.05)
+        p.happyEyes = 0.7 * K.h(u, 0.88, 1.2, 0.1)
+        p.rootY += 0.06 * K.arc(u, 1.0, 1.3) * 0   // she has the dab coming, stays put
+        // 1.30 the cone smashes into her beak (he reacts none, she 0.10 later): freezes, cross-eyed, lids down
+        let r = u - BeatKit.reactionDelay
+        let fr = K.h(r, 1.30, 1.85, 0.06)
+        p.gazeY -= 0.9 * fr; p.eyeOpen *= 1 + 0.06 * fr; p.browL -= 0.1 * fr; p.browR -= 0.1 * fr
+        p.browLift -= 0.3 * fr
+        p.squash += 0.07 * BeatKit.hit(r, at: 1.30, stop: 0.05, decay: 0.1)
+        p.headPitch -= 0.1 * fr; p.headRoll += 0.06 * fr * K.sn(u, 3)
+        p.beakOpen += 0.06 * K.h(r, 1.30, 1.5, 0.05)
+        // 1.75 to 2.3 he wipes: she scrunches (eyes to lines), blush 0.7, leans her head into the wipe
+        let wipe = K.h(u, 1.8, 2.28, 0.1)
+        p.lineEyes = 0.85 * wipe; p.blush = 0.8 * K.h(u, 1.7, 3.0, 0.2)
+        p.headRoll -= 0.22 * wipe; p.headRoll += 0.05 * wipe * K.sn(u, 5.5)
+        p.squash -= 0.04 * wipe
+        // 2.2 to 2.55 lean back, then lunge: bump (hit-stop 2.55), the bump lands for both at the same time
+        let an2 = BeatKit.anticipate(u, at: 2.55, pull: 0.2, snap: 0.07)
+        let pull2 = max(0, -an2)
+        p.bodyLean -= 0.1 * pull2; p.squash -= 0.05 * pull2; p.rootRoll += 0.1 * pull2
+        let bump = K.h(u, 2.5, 2.9, 0.06)
+        p.rootRoll -= 0.08 * bump; p.headRoll -= 0.14 * bump
+        p.headPitch += 0.05 * K.h(u, 2.46, 2.6, 0.06)
+        p.beakOpen += 0.18 * K.h(u, 2.42, 2.56, 0.05)
+        p.tongue = max(p.tongue, 0.8 * K.h(u, 2.44, 2.58, 0.05))
+        p.squeeze = 0.55 * K.h(u, 2.55, 2.85, 0.06)
+        p.happyEyes = max(p.happyEyes, 1.0 * K.h(u, 2.82, 3.03, 0.06))
+        p.squash += 0.06 * K.h(u, 2.6, 2.95, 0.06) * K.sn(u, 10)
+        p.rootY += 0.08 * K.arc(u, 2.7, 3.0)
 
         var s: [ReactionSprite] = []
-        // smear on the beak: pops on at 3.1, wiped off at 3.95
-        let sm = DB.pop(t, 3.05, 0.2) * (1 - Ease.smooth(t, 3.85, 4.05))
-        if sm > 0.01 {
-            s.append(CosyKit.spr(.splat, .head, x: 0.34, y: -0.1, z: 0.75, size: 0.2 * sm, tint: SIMD3(1, 0.95, 0.97)))
-        }
+        // the cream dab on her beak: lands at the smash, gets wiped off during his sweep
+        let dab = K.pop(u, 1.30, 0.15) * (1 - BeatKit.ramp(u, 1.95, 2.22))
+        if dab > 0.01 { s.append(K.spr(.creamDab, .head, x: 0.12, y: -0.1, z: 0.9, size: 0.3 * dab)) }
         p.sprites = s
         return p
     }
 }
 
-// MARK: - 3. feed fish
+// MARK: - D7 feed fish (gap 90 pt)
 
 enum DuduFeedFish: CosyDuo {
     static let base = "dudu-feed-fish"
     static let title = "Dudu: feed fish"
-    static let duration = 6.0
+    static let hits: [(at: Double, stop: Double)] = [(1.05, 0.08)]
+    static let content = 3.25
+    static var duration: Double { content + BeatKit.totalStop(hits) }
+    static let G = 1.94                      // 180 px
 
-    static func herX(_ t: Double) -> Double { 0.2 * DB.pulse(t, 0.1, 0.6, 5.0) * (1 - Ease.smooth(t, 5.0, 5.9)) }
-    static func hisX(_ t: Double) -> Double { 0.14 * DB.pulse(t, 0.4, 1.0, 5.0) * (1 - Ease.smooth(t, 5.0, 5.9)) }
+    // the gap is already wide enough to see both: small steps, a lunge at the gulp, a lean toward her while he offers
+    static func hisX(_ u: Double) -> Double { K.key(u, [(0, 0), (0.3, -0.25), (2.7, -0.25), (3.2, 0)]) + 0.45 * K.h(u, 0.98, 1.3, 0.06) + 0.25 * K.h(u, 1.9, 2.72, 0.1) }
+    static func herX(_ u: Double) -> Double { K.key(u, [(0, 0), (0.3, -0.2), (2.7, -0.2), (3.2, 0)]) + 0.25 * K.h(u, 2.2, 2.72, 0.08) }
+    static func dist(_ u: Double) -> Double { G - hisX(u) - herX(u) }
+    /// Her in front while she offers; him in front from the gulp on (his fish is drawn in his window).
+    static func himFront(_ u: Double) -> Bool { u >= 1.0 }
 
-    static func pose(him: Bool, t: Double) -> ReactionPose { him ? hisPose(t) : herPose(t) }
+    static func pose(him: Bool, t: Double) -> ReactionPose {
+        let u = BeatKit.hitStop(t, hits: hits)
+        var p = him ? hisPose(u) : herPose(u)
+        p.inFront = him ? himFront(u) : !himFront(u)
+        return p
+    }
 
-    static func hisPose(_ t: Double) -> ReactionPose {
+    static func hisPose(_ u: Double) -> ReactionPose {
         var p = ReactionPose()
-        let on = CosyKit.on(t, duration, 0.5)
-        p.rootX = hisX(t)
-        p.rootYaw = 0.35 * on; p.headYaw = 0.25 * on; p.gazeX = 0.5 * on
-        // notices the fish: eyes wide, head tilts, hesitates (held beat)
-        let notice = DB.pulse(t, 0.7, 0.85, 1.4)
-        p.eyeOpen = 1 + 0.15 * DB.pulse(t, 0.7, 0.8, 1.3)
-        p.squash = 0.08 * DB.pulse(t, 0.7, 0.8, 1.0)
-        p.headRoll = 0.28 * DB.pulse(t, 0.95, 1.1, 1.45)
-        p.gazeY = -0.2 * notice
-        // wind-up then big gulp
-        let wind = DB.pulse(t, 1.3, 1.55, 1.7)
-        p.headPitch = -0.12 * wind
-        p.squash += -0.06 * wind
-        p.bodyLean = -0.05 * wind
-        let gulp = DB.pulse(t, 1.65, 1.8, 2.3)
-        p.headPitch += 0.28 * gulp
-        p.bodyLean += 0.1 * gulp
-        p.beakOpen = 0.42 * DB.pulse(t, 1.55, 1.75, 1.95) + 0.03 * DB.pulse(t, 1.95, 2.0, 2.3)
-        p.squash += 0.12 * DB.pulse(t, 1.7, 1.78, 1.95) - 0.06 * DB.pulse(t, 1.95, 2.05, 2.2)
-        // the throat gulp, a bump going down twice
-        p.squash += 0.04 * DB.pulse(t, 2.05, 2.15, 2.3) + 0.04 * DB.pulse(t, 2.3, 2.4, 2.55)
-        // happy wiggle
-        let wig = DB.pulse(t, 2.1, 2.3, 3.1)
-        p.happyEyes = 1.0 * DB.pulse(t, 2.0, 2.2, 5.5)
-        p.rootRoll = 0.13 * wig * sin(t * 20)
-        p.rootY += 0.03 * wig * (1 - cos(t * 20))
-        p.flipperRaiseL = 0.9 * wig * (0.6 + 0.4 * sin(t * 20)); p.flipperRaiseR = 0.9 * wig * (0.6 - 0.4 * sin(t * 20))
-        p.headRoll += 0.1 * wig * sin(t * 20 + 1)
-        // pulls a fish from behind, presents it with a small bow
-        let bk = DB.pulse(t, 3.0, 3.2, 3.4)
-        p.squash += -0.07 * bk + 0.07 * DB.pulse(t, 3.4, 3.5, 3.7)
-        p.bodyLean += -0.04 * bk + 0.18 * DB.settle(t, 3.4, f: 2.2, d: 6) * (1 - Ease.smooth(t, 4.9, 5.4))
-        let off = DB.settle(t, 3.4, f: 2.2, d: 6) * (1 - Ease.smooth(t, 4.9, 5.4))
-        p.flipperRaiseL += 0.55 * off; p.flipperSwingL += 0.95 * off
+        p.rootX = hisX(u)
+        // 0 to 0.3 notices the fish: eyes wide, brows up, takes a small step in
+        let see = K.h(u, 0.1, 0.5, 0.1)
+        p.eyeOpen *= 1 + 0.15 * see; p.browLift = 0.5 * see; p.squash += 0.06 * K.arc(u, 0.1, 0.4)
+        p = p.adding(ContactKit.turnToward(K.h(u, 0.15, 1.5, 0.2), yaw: 0.45))
+        // 0.3 to 0.85 hesitates: worried brows, head tilt, eyes bounce fish to her to fish
+        let hes = K.h(u, 0.35, 0.9, 0.1)
+        p.browL -= 0.5 * hes; p.browR -= 0.5 * hes
+        p.headRoll += 0.24 * hes; p.gazeX += 0.25 * hes * K.sn(u, 1.6)
+        p.gazeY -= 0.15 * hes
+        // 0.85 to 1.05 anticipation: head pulled back, eyes squeezed shut; 1.05 gulp (hit-stop)
+        let an = BeatKit.anticipate(u, at: 1.05, pull: 0.14, snap: 0.06)
+        let pull = max(0, -an) * K.h(u, 0.4, 1.06, 0.01)
+        p.headPitch -= 0.16 * pull; p.squash -= 0.06 * pull; p.bodyLean -= 0.05 * pull
+        p.squeeze = 0.8 * K.h(u, 0.9, 1.3, 0.05)
+        let gulp = K.h(u, 1.0, 1.25, 0.04)
+        p.beakOpen = 1.0 * K.h(u, 0.98, 1.1, 0.03) + 0.0 * gulp
+        p.headPitch -= 0.22 * gulp; p.bodyLean += 0.06 * gulp
+        p.squash += 0.12 * BeatKit.hit(u, at: 1.05, stop: 0, decay: 0.1)
+        p.rootYaw += 0.15 * K.h(u, 1.0, 1.3, 0.05)
+        // 1.1 to 1.6 swallow bulge slides down (neck squash wave), eyes to happy, brows up, blush
+        p.squash += 0.05 * K.arc(u, 1.12, 1.3) - 0.05 * K.arc(u, 1.3, 1.5) + 0.04 * K.arc(u, 1.5, 1.7)
+        p.happyEyes = 1.0 * K.h(u, 1.3, 2.0, 0.08)
+        p.browLift += 0.5 * K.h(u, 1.3, 1.9, 0.1); p.blush = 0.5 * K.h(u, 1.3, 3.1, 0.2)
+        p.rootY += 0.06 * K.arc(u, 1.3, 1.6)
+        // 1.6 to 2.1 reaches behind his back (turns away a touch), then presents the fish with a bow at 2.1
+        let bk = K.h(u, 1.45, 1.8, 0.1)
+        p.squash -= 0.07 * bk; p.rootYaw -= 0.3 * bk
+        p.flipperSwingR += 0.8 * bk; p.flipperRaiseR += 0.3 * bk
+        p.happyEyes = max(p.happyEyes, 0) * (1 - 0.5 * bk)
+        let off = K.h(u, 1.9, 2.72, 0.1)
+        p = p.adding(ContactKit.turnToward(off, yaw: 0.5))
+        p.flipperRaiseL += 0.95 * off; p.flipperSwingL -= 0.55 * off
+        p.bodyLean += 0.16 * off + 0.05 * BeatKit.wobble(u, at: 1.95)
         p.headPitch += 0.1 * off
-        p.rootX += 0.1 * DB.pulse(t, 3.3, 3.6, 5.0) * 1.0
-        p.happyEyes = max(p.happyEyes, 1.0 * DB.pulse(t, 3.4, 3.6, 5.5))
-        // proud little hop at the end
-        p.rootY += 0.1 * DB.arc(t, 5.05, 5.45)
-        p.flipperRaiseR += 0.8 * DB.pulse(t, 4.9, 5.1, 5.5)
-        p.squash += 0.06 * DB.pulse(t, 5.05, 5.2, 5.45)
+        p.squash += 0.07 * K.arc(u, 1.88, 2.1)
+        // 2.3 to 3.0 proud while she nibbles (brows soft up, grin); 2.95 tummy pat
+        p.happyEyes = max(p.happyEyes, 0.95 * K.h(u, 2.15, 2.75, 0.1))
+        p.browLift += 0.3 * K.h(u, 2.1, 2.75, 0.1)
+        let pat = K.h(u, 2.72, 3.2, 0.07)
+        p = p.adding(ContactKit.turnToward(pat, yaw: 0.45))
+        p.flipperRaiseL += 0.1 * pat; p.flipperSwingL -= 1.1 * pat * (1 + 0.15 * K.sn(u, 6))
+        p.flipperRaiseR += 0.1 * pat; p.flipperSwingR -= 1.1 * pat * (1 - 0.15 * K.sn(u, 6))
+        p.lineEyes = 0.8 * K.h(u, 2.75, 3.2, 0.08); p.lidDroop = 0.3 * pat
+                p.squash += 0.03 * pat * K.sn(u, 3)
 
         var s: [ReactionSprite] = []
-        let d1 = DB.G - herX(t) - hisX(t)
-        // fish 1: held out by her, rises to his beak and is gulped
-        if t < 2.1 {
-            let appear = DB.pop(t, 0.3, 0.3)
-            let near = Ease.smooth(t, 1.25, 1.65)
-            let fx = (d1 - 0.42) + (0.5 - (d1 - 0.42)) * near
-            let fy = 0.95 + 0.7 * near
-            let eaten = 1 - Ease.smooth(t, 1.78, 2.02)
-            let wig = 0.2 * sin(t * 13) * (1 - near)
-            s.append(CosyKit.spr(.fish, x: fx, y: fy + 0.03 * sin(t * 8), z: 1.0, size: 0.5 * appear * eaten, rot: 0.15 + wig))
-        }
-        DB.heart(&s, t, at: 2.4, life: 1.0, anchor: .head, x: 0.3, y: 0.7, size: 0.22)
-        DB.heart(&s, t, at: 2.65, life: 1.0, anchor: .head, x: -0.3, y: 0.7, size: 0.25)
-        // fish 2: his gift to her, she nibbles it down to a bone
-        if t >= 3.2 {
-            let hand = (0.62, 0.95)
-            let toHer = Ease.smooth(t, 3.55, 3.9)
-            let d2 = DB.G - herX(t) - hisX(t)
-            let fx = hand.0 + (d2 - 0.55 - hand.0) * toHer
-            let appear = DB.pop(t, 3.25, 0.25)
-            let nib = 1.0 - 0.28 * Ease.smooth(t, 4.0, 4.1) - 0.28 * Ease.smooth(t, 4.35, 4.45) - 0.26 * Ease.smooth(t, 4.7, 4.8)
-            let bone = Ease.smooth(t, 4.8, 4.9)
-            s.append(CosyKit.spr(.fish, x: fx, y: 1.0 + 0.04 * sin(t * 6), z: 1.0, size: 0.5 * appear * nib * (1 - bone), rot: 0.15 + 0.1 * sin(t * 11) * (1 - toHer)))
+        // fish 2: his gift, appears in his flipper at 2.1 (never before), she nibbles it to a bone, the bone drops away
+        if u >= 1.95 && u < 3.05 {
+            let pop = K.pop(u, 1.95, 0.22)
+            let nib = 1.0 - 0.27 * BeatKit.ramp(u, 2.25, 2.33) - 0.27 * BeatKit.ramp(u, 2.43, 2.51) - 0.27 * BeatKit.ramp(u, 2.6, 2.68)
+            let toHer = K.key(u, [(1.95, 0.85), (2.25, 1.3)])
+            let fy = 1.28 + 0.02 * K.sn(u, 3)
+            let bone = BeatKit.ramp(u, 2.68, 2.74)
+            let fall = BeatKit.ramp(u, 2.8, 3.05)
+            if bone < 1 {
+                s.append(K.spr(.fish, x: toHer, y: fy, z: 1.0, size: 0.55 * pop * nib * (1 - bone), rot: 0.12 + 0.06 * K.sn(u, 5) * (1 - BeatKit.ramp(u, 2.15, 2.25))))
+            }
             if bone > 0.01 {
-                s.append(CosyKit.spr(.fishBone, x: fx, y: 1.0 + 0.04 * sin(t * 6), z: 1.0, size: 0.4 * bone * (1 - Ease.smooth(t, 5.4, 5.8)), alpha: 1 - Ease.smooth(t, 5.4, 5.8), rot: 0.15))
+                s.append(K.spr(.fishBone, x: toHer, y: fy - 0.7 * fall * fall, z: 1.0, size: 0.5 * bone, alpha: 1 - fall, rot: 0.12 - 0.5 * fall))
             }
         }
-        DB.heart(&s, t, at: 4.95, life: 1.0, anchor: .root, x: DB.G / 2 - hisX(t) - herX(t) * 0.5, y: 2.3, size: 0.4, drift: 0.5)
-        DB.heart(&s, t, at: 5.1, life: 1.0, anchor: .root, x: DB.G / 2 - 0.25, y: 2.1, size: 0.22, drift: 0.5)
         p.sprites = s
         return p
     }
 
-    static func herPose(_ t: Double) -> ReactionPose {
+    static func herPose(_ u: Double) -> ReactionPose {
         var p = ReactionPose()
-        let on = CosyKit.on(t, duration, 0.5)
-        p.rootX = herX(t)
-        p.rootYaw = 0.35 * on; p.headYaw = 0.25 * on; p.gazeX = 0.5 * on
-        // offering: bouncy, proud, flipper out
-        let of = DB.pulse(t, 0.2, 0.5, 1.9)
-        p.flipperRaiseL = 0.8 * of; p.flipperSwingL = 0.9 * of
-        p.rootY = 0.03 * DB.arc(t, 0.2, 0.5) + 0.012 * of * (1 - cos(t * 8))
-        p.headRoll = -0.1 * of + 0.06 * of * sin(t * 3)
-        p.happyEyes = 0.6 * DB.pulse(t, 0.3, 0.6, 1.5)
-        // watching him gulp: both flippers clap, hops
-        let cl = DB.pulse(t, 1.9, 2.0, 3.0)
-        p.flipperRaiseL += 0.5 * cl * (0.5 + 0.5 * sin(t * 25)); p.flipperRaiseR += 0.7 * cl * (0.5 - 0.5 * sin(t * 25))
-        p.flipperSwingL += 0.8 * cl; p.flipperSwingR += 0.8 * cl
-        p.rootY += 0.07 * cl * (1 - cos(t * 14)) * 0.5
-        p.happyEyes = max(p.happyEyes, 0.95 * DB.pulse(t, 1.95, 2.1, 3.1))
-        p.squash += 0.04 * cl * sin(t * 14)
-        // surprised, a little shy
-        let sur = DB.pulse(t, 3.3, 3.45, 3.75)
-        p.eyeOpen = 1 + 0.15 * sur
-        p.squash += 0.1 * DB.pulse(t, 3.3, 3.42, 3.7)
-        p.flipperRaiseL += 0.5 * sur; p.flipperSwingL += 0.9 * sur; p.flipperRaiseR += 0.5 * sur; p.flipperSwingR += 0.9 * sur
+        p.rootX = herX(u)
+        // 0 to 0.35 hops in proud, offering the fish with her partner-side flipper; bouncy
+        let off = K.h(u, 0.1, 1.2, 0.15)
+        p = p.adding(ContactKit.turnToward(K.h(u, 0.1, 1.55, 0.15), yaw: 0.5))
+        p.flipperRaiseL += 0.85 * off; p.flipperSwingL -= 0.6 * off
+        p.rootY = 0.05 * K.arc(u, 0.05, 0.37) + 0.012 * off * (1 - cos(u * 8))
+        p.happyEyes = 0.6 * K.h(u, 0.3, 0.9, 0.1); p.browLift = 0.4 * K.h(u, 0.4, 0.9, 0.1)
+        p.headRoll -= 0.1 * off + 0.05 * K.sn(u, 3)
+        // 0.5 to 0.9 shakes the fish, pleading look (nods)
+        p.headPitch += 0.08 * K.h(u, 0.5, 0.95, 0.1) * K.sn(u, 4)
+        // 1.15 reacts (0.10 after the gulp): flippers clap, squeaky hop, brows up
+        let r = u - BeatKit.reactionDelay
+        let cl = K.h(r, 1.05, 1.85, 0.06)
+        p.flipperRaiseL += 0.5 * cl * (0.5 + 0.5 * K.sn(u, 4.5)); p.flipperRaiseR += 0.7 * cl * (0.5 - 0.5 * K.sn(u, 4.5))
+        p.flipperSwingL -= 0.6 * cl; p.flipperSwingR -= 0.6 * cl
+        p.rootY += 0.08 * cl * (1 - cos(u * 14)) * 0.5
+        p.happyEyes = max(p.happyEyes, 0.95 * K.h(r, 1.05, 1.9, 0.08))
+        p.squeeze = 0.0
+        p.browLift += 0.4 * K.h(r, 1.05, 1.6, 0.06)
+        p.squash += 0.04 * cl * K.sn(u, 14)
+        // 2.2 surprised by his gift (0.10 after the bow): eyes wide, blush, flippers to the cheeks
+        let sur = K.h(u, 2.0, 2.35, 0.07)
+        p.eyeOpen *= 1 + 0.15 * sur; p.squash += 0.1 * K.arc(u, 2.0, 2.25)
+        p.flipperRaiseL += 0.6 * sur; p.flipperSwingL -= 0.8 * sur; p.flipperRaiseR += 0.6 * sur; p.flipperSwingR -= 0.8 * sur
         p.beakOpen += 0.1 * sur
-        // delicate nibbles: small bites, head dips, pinky flipper up
-        let nb = DB.pulse(t, 3.85, 3.95, 4.9)
-        p.headPitch = 0.18 * nb
-        p.bodyLean += 0.05 * nb
-        p.rootX += 0.05 * nb
-        p.flipperRaiseR += 0.7 * nb; p.flipperSwingR += -0.3 * nb
-        p.flipperRaiseL += 0.45 * nb; p.flipperSwingL += 0.9 * nb
-        for c in [4.0, 4.35, 4.7] {
-            let b = DB.pulse(t, c - 0.12, c, c + 0.12)
-            p.headPitch += 0.1 * b
-            p.beakOpen += 0.06 * b
-            p.squash += -0.025 * b
+        p.blush = 1.0 * K.h(u, 2.0, 2.95, 0.2)
+        // 2.4 to 2.95 dainty nibbles at his fish, pinky flipper up, head bobs; 3 bites
+        let nb = K.h(u, 2.2, 2.72, 0.08)
+        p = p.adding(ContactKit.turnToward(nb, yaw: 0.45))
+        p.headPitch += 0.15 * nb; p.bodyLean += 0.05 * nb
+        p.flipperRaiseR += 0.8 * nb; p.flipperSwingR += 0.2 * nb
+        p.flipperRaiseL += 0.45 * nb; p.flipperSwingL -= 0.6 * nb
+        for c in [2.3, 2.48, 2.65] {
+            let b = K.h(u, c - 0.08, c, 0.04) * (1 - BeatKit.ramp(u, c, c + 0.1))
+            p.headPitch += 0.12 * b; p.beakOpen += 0.1 * b; p.squash -= 0.025 * b
         }
-        p.happyEyes = max(p.happyEyes, 0.95 * DB.pulse(t, 3.9, 4.1, 5.5))
-        p.headRoll += -0.15 * nb
-        // joy: wiggle and hop with him
-        let joy = DB.pulse(t, 4.9, 5.05, 5.5)
-        p.rootRoll = 0.08 * joy * sin(t * 16)
-        p.rootY += 0.13 * DB.arc(t, 5.05, 5.5)
-        p.squash += 0.07 * DB.pulse(t, 5.05, 5.2, 5.45) - 0.05 * DB.pulse(t, 4.95, 5.0, 5.05)
-        p.flipperRaiseL += 0.7 * joy; p.flipperRaiseR += 0.7 * joy
-        p.sprites = []
+        p.happyEyes = max(p.happyEyes, 0.95 * K.h(u, 2.3, 2.75, 0.08))
+        p.headRoll -= 0.12 * nb
+        // 2.95 to 3.4 tummy pat, tiny burp-hop with a small puff, sleepy satisfied lids
+        let pat = K.h(u, 2.72, 3.2, 0.07)
+        p = p.adding(ContactKit.turnToward(pat, yaw: 0.45))
+        p.flipperRaiseL += 0.1 * pat; p.flipperSwingL -= 1.1 * pat * (1 - 0.15 * K.sn(u, 6))
+        p.flipperRaiseR += 0.1 * pat; p.flipperSwingR -= 1.1 * pat * (1 + 0.15 * K.sn(u, 6))
+        p.lineEyes = 0.8 * K.h(u, 2.75, 3.2, 0.08); p.lidDroop = 0.3 * pat
+        p.rootY += 0.1 * K.arc(u, 2.92, 3.16)
+        p.squash += 0.08 * K.arc(u, 2.92, 3.12) - 0.04 * K.arc(u, 2.82, 2.92)
+
+        var s: [ReactionSprite] = []
+        // fish 1: held out by her (drawn by her only); at 1.05 it vanishes into his beak, no leftover
+        if u < 1.2 {
+            let pop = K.pop(u, 0.12, 0.25)
+            let near = K.key(u, [(0.5, 0.0), (0.95, 1.0)])
+            let tx = dist(u) - 0.42
+            let fx = 0.85 + (tx - 0.85) * 0.55 * near
+            let fy = 1.22 + 0.25 * near + 0.2 * BeatKit.ramp(u, 0.9, 1.04)
+            let eaten = 1 - BeatKit.ramp(u, 1.03, 1.1)
+            let wig = 0.18 * K.sn(u, 3.2) * (1 - near)
+            s.append(K.spr(.fish, x: fx + (tx - fx) * BeatKit.ramp(u, 1.0, 1.05), y: fy + 0.03 * K.sn(u, 5), z: 1.0, size: 0.55 * pop * eaten, rot: 0.12 + wig))
+        }
+        // burp puff
+        let pu = (u - 2.94) / 0.3
+        if pu > 0 && pu < 1 { s.append(K.spr(.puff, .head, x: 0.42, y: -0.1 + 0.15 * pu, z: 0.8, size: 0.55 * sin(.pi * min(1, pu * 1.1)), alpha: 0.85 * (1 - pu))) }
+        p.sprites = s
         return p
     }
 }
 
-// MARK: - 4. share a scarf
+// MARK: - D8 share scarf (gap 48 pt, front: him)
 
 enum DuduShareScarf: CosyDuo {
     static let base = "dudu-share-scarf"
     static let title = "Dudu: share scarf"
-    static let duration = 5.6
+    static let hits: [(at: Double, stop: Double)] = [(1.45, 0.08)]
+    static let content = 3.25
+    static var duration: Double { content + BeatKit.totalStop(hits) }
+    static let G = 1.03                      // 96 px: the two bodies overlap, so they shuffle apart while cold
 
-    static func x(_ t: Double) -> Double { 0.3 * Ease.smooth(t, 0.55, 1.2) * (1 - Ease.smooth(t, 4.95, 5.55)) }
+    // negative rootX = away from the partner
+    static func hisX(_ u: Double) -> Double { K.key(u, [(0, 0), (0.3, -0.5), (1.0, -0.5), (1.6, -0.4), (2.7, -0.42), (3.2, 0)]) }
+    static func herX(_ u: Double) -> Double { K.key(u, [(0, 0), (0.3, -0.5), (1.25, -0.5), (1.75, -0.4), (2.7, -0.42), (3.2, 0)]) }
+    static func dist(_ u: Double) -> Double { G - hisX(u) - herX(u) }
 
-    static func pose(him: Bool, t: Double) -> ReactionPose { shared(him: him, t: t) }
+    static func pose(him: Bool, t: Double) -> ReactionPose {
+        let u = BeatKit.hitStop(t, hits: hits)
+        var p = him ? hisPose(u) : herPose(u)
+        p.inFront = him
+        return p
+    }
 
-    static func shared(him: Bool, t: Double) -> ReactionPose {
+    /// Both shiver: quick shakes, arms hugging themselves, brows sad, eyes small.
+    private static func shiver(_ p: inout ReactionPose, _ u: Double, _ a: Double, ph: Double) {
+        let sh = sin(u * 52 + ph)
+        p.rootX += 0.012 * a * sh
+        p.squash += -0.05 * a + 0.015 * a * sh
+        p.flipperRaiseL += 0.2 * a; p.flipperRaiseR += 0.2 * a
+        p.flipperSwingL -= 0.9 * a; p.flipperSwingR -= 0.9 * a
+        p.headPitch += 0.1 * a
+        p.browL -= 0.4 * a; p.browR -= 0.4 * a; p.lidDroop += 0.25 * a
+    }
+
+    static func hisPose(_ u: Double) -> ReactionPose {
         var p = ReactionPose()
-        let on = CosyKit.on(t, duration, 0.3)
-        let sgn = him ? 1.0 : -1.0   // her frame is mirrored: negate roll to sway the same way on screen
-        let dl = him ? 0.0 : 0.12     // she is a bit more bouncy / a touch late
-        // shivering alone then together
-        let cold = DB.pulse(t, 0.0, 0.15, 2.2)
-        let sh = sin(t * 46 + (him ? 0 : 1.3))
-        p.rootX = x(t) + 0.01 * cold * sh
-        p.squash = -0.05 * cold + 0.015 * cold * sh
-        p.flipperRaiseL = -0.4 * cold; p.flipperRaiseR = -0.4 * cold
-        p.flipperSwingL = 0.9 * cold; p.flipperSwingR = 0.9 * cold    // hugging themselves
-        p.headPitch = 0.12 * cold
-        p.eyeOpen = 1 - 0.25 * cold
-        p.rootYaw = 0.25 * on * Ease.smooth(t, 0.3, 1.0)
-        // stepping closer: little hop-steps
-        let st = DB.arc(t, 0.55 + dl * 0.3, 0.9 + dl * 0.3)
-        p.rootY = 0.05 * st
-        // scarf lands: a jolt, flippers drop
-        let wrap = DB.pulse(t, 1.15, 1.3, 1.6)
-        p.squash += 0.06 * wrap
-        p.bodyLean += -0.04 * wrap
-        // big exhale and melt: shoulders sink, breath puff, relax
-        let melt = Ease.smooth(t, 2.2 + dl * 0.3, 2.9)
-        p.squash += -0.05 * DB.pulse(t, 2.2, 2.4, 2.8) + 0.03 * DB.pulse(t, 2.8, 2.95, 3.3)
-        p.eyeOpen = min(p.eyeOpen, 1) + 0.0
-        // snuggle: heads roll toward each other, leaning shoulders in
-        let sn = Ease.smooth(t, 2.6, 3.3) * (1 - Ease.smooth(t, 4.8, 5.4))
-        p.rootX += 0.04 * sn
-        p.rootRoll += -0.07 * sn
-        p.headRoll += -0.34 * sn
-        p.headYaw += 0.2 * sn
-        p.bodyLean += 0.02 * sn
-        // look at each other: eyes wide a beat, then happy
-        let look = DB.pulse(t, 3.3, 3.45, 3.75)
-        p.gazeX += 0.9 * look
-        p.eyeOpen += 0.12 * look
-        p.happyEyes = 1.0 * DB.pulse(t, 3.7, 3.9, 5.1)
-        // slow shared sway
-        let sway = DB.pulse(t, 3.0, 3.4, 5.0)
-        p.rootRoll += sgn * 0.035 * sway * sin(t * 2.6 + 0.6) * 1.0
-        p.squash += 0.02 * sway * sin(t * 5.2 - dl)
-        p.flipperRaiseL += 0.0
-        _ = melt
-        // flippers relax from self-hug
-        // blush giggle bounce when hearts come
-        p.rootY += 0.04 * DB.arc(t, 3.9 + dl, 4.2 + dl) + 0.03 * DB.arc(t, 4.3 + dl, 4.55 + dl)
+        p.rootX = hisX(u)
+        // 0 to 1.0 shivers with the scarf around his own neck; at 0.55 he sees that she is freezing and turns to her
+        shiver(&p, u, K.h(u, 0.15, 0.95, 0.12), ph: 0)
+        let see = K.h(u, 0.55, 1.0, 0.1)
+        p.gazeX += 0.6 * see; p.headYaw += 0.3 * see; p.browLift += 0.4 * see
+        // 0.95 to 1.45 unwinds the scarf and tosses one end over her (anticipation, throw lands at 1.45 = hit-stop)
+        let an = BeatKit.anticipate(u, at: 1.45, pull: 0.22, snap: 0.08)
+        let pull = max(0, -an)
+        p.bodyLean -= 0.1 * pull; p.squash -= 0.05 * pull; p.flipperRaiseL += 0.5 * pull; p.flipperSwingL += 0.6 * pull
+        let toss = K.h(u, 1.15, 1.85, 0.1)
+        p = p.adding(ContactKit.turnToward(K.h(u, 0.9, 2.9, 0.2), yaw: 0.5))
+        p.flipperRaiseL += 1.0 * toss; p.flipperSwingL -= 0.8 * toss
+        p.bodyLean += 0.1 * toss + 0.03 * BeatKit.wobble(u, at: 1.45)
+        p.browLift += 0.2 * toss
+        // 1.5 to 2.0 steps in, heads tilt together, relieved
+        let sn = K.h(u, 1.6, 3.0, 0.3)
+        p.rootRoll -= 0.08 * sn; p.headRoll -= 0.3 * sn; p.headYaw += 0.15 * sn
+        // 1.95 to 2.7 exhales (steam), shiver stops, eyes go soft, blush
+        p.lineEyes = 0.5 * K.h(u, 2.2, 2.9, 0.2); p.blush = 0.6 * K.h(u, 1.9, 3.0, 0.2)
+        p.squash += 0.04 * K.arc(u, 2.05, 2.5) + 0.02 * sn * K.sn(u, 0.8)
+        p.rootY += 0.03 * K.arc(u, 1.5, 1.8)
+        // 2.7 to 3.2 slow blink, leans in, content
+        let blink = K.h(u, 2.8, 3.1, 0.1)
+        p.lineEyes = max(p.lineEyes, 0.9 * blink); p.lidDroop += 0.3 * blink
+        p.happyEyes = max(p.happyEyes, 0.9 * K.h(u, 3.0, 3.18, 0.05))
 
         var s: [ReactionSprite] = []
-        // shiver lines
-        let shv = DB.pulse(t, 0.05, 0.2, 2.1)
-        if shv > 0.01 { s.append(CosyKit.spr(.shiverLines, .head, x: 0.0, y: 0.1, z: 0.8, size: 0.7, alpha: shv)) }
-        if him {
-            // scarf: wraps both necks, drawn by him; scales to the distance, flaps once when it lands
-            let d = DB.G - 2 * x(t)
-            let sc = DB.pop(t, 1.05, 0.4)
-            let fall = 0.25 * (1 - Ease.smooth(t, 1.05, 1.45))
-            let rot = 0.12 * exp(-4 * max(0, t - 1.15)) * sin(t * 18) + 0.01 * sin(t * 2.4)
-            let out = 1 - Ease.smooth(t, 5.1, 5.5)
-            s.append(CosyKit.spr(.bigScarf, x: d * 0.5 + 0.0, y: 1.55 - fall + 0.0, z: 1.0, size: (0.95 + 1.15 * d) * sc * out, alpha: out, rot: rot))
-        }
-        // warm puffs from the beak at the big exhale
-        let u = (t - 2.35) / 0.8
-        if u > 0 && u < 1 {
-            s.append(CosyKit.spr(.puff, .head, x: 0.4, y: -0.1 + 0.2 * u, z: 0.8, size: 0.35 * sin(u * .pi * 0.6 + 0.2), alpha: 0.8 * (1 - u)))
-        }
-        // hearts rising between them
-        for i in 0..<4 {
-            DB.heart(&s, t, at: 3.7 + 0.28 * Double(i) + (him ? 0 : 0.14), life: 1.3, anchor: .head, x: 0.35 + 0.12 * Hash.signed(i + (him ? 0 : 9)),
-                     y: 0.55, size: 0.2 + 0.07 * Hash.unit(i + 3), drift: 0.9, rot: 0.3 * Hash.signed(i + 2))
-        }
+        let a = K.h(u, 0.1, 1.0, 0.1)
+        if a > 0.01 { s.append(K.spr(.shiverMarks, .head, x: -0.6, y: 0.1, z: 0.6, size: 0.45 * a, alpha: a)) }
+        // the scarf: drawn by HIM only, one prop across both necks. His own neck first, then it stretches to her neck (left end fixed).
+        let nl = -0.55, nr = 0.55                              // his own neck: left and right ends
+        let reach = BeatKit.overshoot(u, 1.15, 1.45, c: 1.1) * (1 - BeatKit.ramp(u, 2.95, 3.2)) // out to her, back to him at the end
+        let R = nr + (dist(u) + 0.45 - nr) * reach
+        let w = R - nl, cx = (nl + R) / 2
+        let hh = w / 2.6
+        let drop = 0.06 * BeatKit.wobble(u, at: 1.45, hz: 3, damp: 5)
+        let out = 1 - BeatKit.ramp(u, 3.12, 3.22)
+        s.append(K.spr(.scarfLong, .root, x: cx, y: 1.3 - 0.05 * hh + drop + 0.01 * K.sn(u, 1.3), z: 1.0, size: hh, alpha: out,
+                       rot: 0.05 * BeatKit.wobble(u, at: 1.45, hz: 2.5, damp: 4) + 0.02 * K.sn(u, 1.1)))
+        // steam from the exhale
+        let st = (u - 2.1) / 0.6
+        if st > 0 && st < 1 { s.append(K.spr(.puff, .head, x: 0.4, y: -0.1 + 0.25 * st, z: 0.8, size: 0.3 * sin(.pi * min(1, st * 1.05)), alpha: 0.8 * (1 - st))) }
+        p.sprites = s
+        return p
+    }
+
+    static func herPose(_ u: Double) -> ReactionPose {
+        var p = ReactionPose()
+        p.rootX = herX(u)
+        // 0 to 1.45 shivers harder and a touch later; at 0.45 she eyes his scarf hopefully
+        shiver(&p, u, K.h(u, 0.2, 1.4, 0.12), ph: 1.3)
+        p.rootY = 0.015 * K.h(u, 0.2, 1.4, 0.1) * (1 - cos(u * 11))
+        let hope = K.h(u, 0.45, 1.3, 0.1)
+        p.gazeX += 0.7 * hope; p.headYaw += 0.3 * hope
+        // 1.55 the scarf lands (0.10 after the hit-stop): eyes pop wide, brows up, a jolt
+        let r = u - BeatKit.reactionDelay
+        let jolt = K.h(r, 1.45, 1.9, 0.05)
+        p.eyeOpen *= 1 + 0.15 * K.h(r, 1.45, 1.85, 0.05); p.browLift += 0.7 * jolt
+        p.squash += 0.1 * BeatKit.hit(r, at: 1.45, stop: 0.04, decay: 0.12)
+        p.rootYaw += 0.5 * K.h(r, 1.45, 2.9, 0.12)
+        p.headYaw += 0.2 * K.h(r, 1.45, 2.9, 0.12); p.gazeX += 0.5 * K.h(r, 1.45, 2.9, 0.12)
+        // 1.7 to 2.0 steps in and tilts toward him, flippers let go of her sides, blush, steam, eyes to lines
+        let sn = K.h(u, 1.75, 3.0, 0.3)
+        p.rootRoll -= 0.08 * sn; p.headRoll -= 0.32 * sn
+        p.blush = 0.8 * K.h(u, 1.8, 3.0, 0.2)
+        p.lineEyes = 0.5 * K.h(u, 2.25, 2.95, 0.2)
+        p.squash += 0.04 * K.arc(u, 2.15, 2.6)
+        p.rootY += 0.06 * K.arc(u, 1.55, 1.9) + 0.03 * K.arc(u, 2.9, 3.15)
+        // 2.7 to 3.2 slow blink, small happy wiggle, content
+        let blink = K.h(u, 2.85, 3.12, 0.1)
+        p.lineEyes = max(p.lineEyes, 0.9 * blink); p.lidDroop += 0.3 * blink
+        p.happyEyes = max(p.happyEyes, 0.9 * K.h(u, 3.05, 3.2, 0.05))
+        p.flipperRaiseL += 0.3 * K.h(u, 2.9, 3.15, 0.08)
+
+        var s: [ReactionSprite] = []
+        let a = K.h(u, 0.15, 1.4, 0.1)
+        if a > 0.01 { s.append(K.spr(.shiverMarks, .head, x: -0.6, y: 0.1, z: 0.6, size: 0.45 * a, alpha: a)) }
+        let st = (u - 2.2) / 0.6
+        if st > 0 && st < 1 { s.append(K.spr(.puff, .head, x: 0.4, y: -0.1 + 0.25 * st, z: 0.8, size: 0.3 * sin(.pi * min(1, st * 1.05)), alpha: 0.8 * (1 - st))) }
         p.sprites = s
         return p
     }

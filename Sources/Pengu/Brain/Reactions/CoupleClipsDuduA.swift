@@ -31,6 +31,8 @@ enum DKA {
     static func win(_ t: Double, _ s: Double, _ e: Double, _ a: Double = 0.12, _ b: Double = 0.2) -> Double {
         Ease.smooth(t, s, s + a) * (1 - Ease.smooth(t, e - b, e))
     }
+    /// The preview spacing is tight (the pair already almost touch at rest), so travel is scaled down.
+    static let reach = 0.4
     static let pink = SIMD3<Double>(1, 0.55, 0.7)
 
     /// Radial burst of `n` sprites from (x, y) starting at t0.
@@ -60,147 +62,171 @@ enum DKA {
     }
 }
 
-// MARK: - 1. cheek kiss
+// MARK: - 1. cheek kiss (plan D1)
 
+/// Him sneaks a kiss on her cheek: shy glance, pull-back, snap in, hit-stop, she freezes, blushes, melts behind a flipper,
+/// peeks out. Ending: both look down shyly.
 enum DuduCheekKiss: CosyDuo {
     static let base = "dudu-cheek-kiss"
     static let title = "Dudu: cheek kiss"
-    static let duration = 4.6
+    static let content = 2.72
+    static let duration = content + 0.08
+    static let hits = [(at: 0.70, stop: 0.08)]
     static func pose(him: Bool, t: Double) -> ReactionPose {
+        let u = BeatKit.hitStop(t, hits: hits)
         var p = ReactionPose()
-        let k = DKA.k
-        let face = k(t, [(0, 0), (0.4, 0.8), (3.8, 0.6), (4.6, 0)])
-        CosyKit.toward(&p, face * 0.6, yaw: 0.35)
+        let k = DKA.k, R = BeatKit.ramp
         var s: [ReactionSprite] = []
         if him {
-            // 0.5-0.95 shy wind-up (lean back, crouch), 0.95-1.2 snap in, kiss held to 1.75, springy retreat
-            p.rootX = k(t, [(0, 0), (0.5, 0), (0.95, -0.07), (1.2, 0.34), (1.3, 0.3), (1.75, 0.31), (2.05, -0.03), (2.3, 0.01), (2.6, 0)])
-            p.bodyLean = k(t, [(0, 0), (0.5, 0), (0.95, -0.1), (1.2, 0.14), (1.75, 0.12), (2.1, -0.05), (2.4, 0)])
-            p.rootRoll = k(t, [(0, 0), (0.95, 0.07), (1.2, -0.16), (1.75, -0.15), (2.1, 0.06), (2.5, 0)])
-            p.headRoll = k(t, [(0, 0), (0.95, 0.15), (1.2, -0.3), (1.75, -0.3), (2.1, 0.1), (2.5, 0)])
-            p.headYaw += k(t, [(0, 0), (1.2, 0.25), (1.75, 0.25), (2.1, 0)])
-            p.squash = k(t, [(0, 0), (0.5, 0), (0.95, -0.1), (1.18, 0.12), (1.3, -0.05), (1.75, -0.03), (1.95, 0.05), (2.2, 0)])
-            p.happyEyes = k(t, [(0, 0), (1.05, 0), (1.15, 1), (1.8, 1), (2.0, 0.2), (2.3, 0)])
-            p.beakOpen = 0.04 * DKA.win(t, 1.15, 1.8)
-            p.flipperRaiseL = k(t, [(0, 0), (0.95, 0.3), (1.2, 0.6), (1.75, 0.6), (2.1, 0)])
-            p.flipperRaiseR = p.flipperRaiseL * 0.6
-            // shy: head ducked, flipper over the face, wiggle
-            let shy = k(t, [(2.0, 0), (2.4, 1), (4.0, 1), (4.5, 0)])
-            let wig = DKA.ring(t, 2.3, hz: 2.2, decay: 0.5)
-            p.headPitch += 0.28 * shy
-            p.headRoll += (0.12 + 0.06 * Ease.wave(t, hz: 1.8)) * shy
-            p.flipperRaiseL += 0.5 * shy
-            p.flipperSwingL += 1.3 * shy
-            p.eyeOpen = 1 - 0.55 * shy * (0.5 + 0.5 * Ease.wave(t, hz: 0.9, phase: 1))
-            p.happyEyes = max(p.happyEyes, 0.6 * shy)
-            p.rootRoll += 0.07 * wig * shy + 0.03 * shy * Ease.wave(t, hz: 1.8)
-            p.squash += 0.025 * shy * Ease.wave(t, hz: 3.6)
-            p.rootX += -0.04 * shy
-            // smooch pop + tiny heart burst
-            DKA.burst(&s, .heart, t: t, t0: 1.2, n: 5, anchor: .head, x: 0.55, y: 0.3, reach: 0.45, size: 0.22, seed: 11)
-            if let m = DKA.pop(.sparkle, t: t, s0: 1.2, s1: 1.8, x: 0.6, y: 0.0, size: 0.3) { s.append(m) }
-            CosyKit.rise(&s, .heart, t: t, t0: 2.6, t1: 3.8, n: 3, life: 1.1, anchor: .head, x: 0.0, spread: 0.25,
-                         y0: 0.7, dy: 0.8, size: 0.2, seed: 21)
+            let ant = BeatKit.anticipate(u, at: 0.70, pull: 0.22, snap: 0.08)
+            let pull = max(0, -ant)
+            let K = max(0, ant) * (1 - R(u, 1.5, 1.85))          // kiss amount
+            let turn = R(u, 0.0, 0.3)
+            p.rootYaw = 0.55 * turn
+            p.headYaw = 0.2 * turn + 0.25 * K
+            p.gazeX = 0.5 * turn
+            p.rootX = 0.30 * K - 0.05 * pull
+            p.rootRoll = -0.18 * K + 0.06 * pull
+            p.headRoll = -0.25 * K + 0.1 * pull
+            p.bodyLean = 0.1 * K - 0.08 * pull
+            p.squash = -0.09 * pull + 0.1 * BeatKit.hit(u, at: 0.70, stop: 0, decay: 0.15) - 0.03 * K
+            // shy bounce before, proud wiggle after, one hop, shy look down
+            p.rootY = 0.04 * abs(sin(2 * .pi * 2.5 * t)) * BeatKit.hold(u, 0.05, 0.3) + 0.11 * BeatKit.pulse(u, at: 2.05, width: 0.38)
+            let wig = BeatKit.hold(u, 1.55, 2.0, ramp: 0.15)
+            p.rootRoll += 0.07 * wig * sin(2 * .pi * 2.4 * (u - 1.55))
+            p.squash += 0.03 * wig * sin(2 * .pi * 4.8 * (u - 1.55))
+            p.flipperRaiseL = 0.35 * wig * (0.6 + 0.4 * sin(2 * .pi * 2.4 * u))
+            p.flipperRaiseR = 0.35 * wig * (0.6 - 0.4 * sin(2 * .pi * 2.4 * u))
+            p.happyEyes = R(u, 0.70, 0.76) * (1 - R(u, 2.3, 2.45))
+            p.beakOpen = 0.04 * K
+            p.blush = 0.5 * R(u, 0.9, 1.3)
+            let shy = R(u, 2.25, 2.55)
+            p.headPitch = 0.22 * shy
+            p.gazeY = -0.4 * shy
+            p.rootYaw += -0.25 * shy
+            if let m = DKA.pop(.heartSmall, t: u, s0: 0.70, s1: 1.55, x: 0.15, y: 1.25, size: 0.3, rot: 0.2) { s.append(m) }
+            p.inFront = u > 0.5 && u < 1.3
         } else {
-            // she holds still until the smooch, freezes wide-eyed, melts, blushes, giggles
-            p.rootX = k(t, [(0, 0), (1.0, 0), (1.14, -0.07), (1.3, -0.05), (2.2, -0.05), (2.55, 0.03), (2.8, 0)])
-            p.rootRoll = k(t, [(0, 0), (1.0, 0), (1.14, 0.06), (2.2, 0.04), (2.6, -0.04), (2.9, 0)])
-            p.squash = k(t, [(0, 0), (1.0, 0), (1.12, 0.16), (1.3, 0.1), (2.1, 0.1), (2.4, -0.12), (2.65, 0.06), (2.9, 0.0)])
-            p.eyeOpen = k(t, [(0, 1), (1.0, 1), (1.1, 1.18), (2.15, 1.18), (2.4, 1)])
-            p.headRoll += k(t, [(0, 0), (1.0, 0), (1.12, 0.12), (2.2, 0.12), (2.6, 0.32), (3.8, 0.32), (4.4, 0)])
-            p.headYaw += k(t, [(1.0, 0), (1.14, -0.25), (2.2, -0.25), (2.6, 0)])
-            p.headPitch += k(t, [(2.2, 0), (2.6, 0.12), (3.8, 0.12), (4.4, 0)])
-            p.happyEyes = k(t, [(0, 0), (2.2, 0), (2.5, 1), (3.9, 1), (4.3, 0)])
-            // frozen: flippers stiff and out; melting: both flippers rise to the cheeks and wiggle
-            let stiff = k(t, [(1.0, 0), (1.12, 1), (2.15, 1), (2.4, 0)])
-            let cheeks = k(t, [(2.2, 0), (2.6, 1), (4.0, 1), (4.5, 0)])
-            p.flipperRaiseL = 0.7 * stiff + 0.9 * cheeks
-            p.flipperRaiseR = 0.7 * stiff + 0.9 * cheeks
-            p.flipperSwingL = 0.6 * cheeks + 0.15 * cheeks * Ease.wave(t, hz: 2.4)
-            p.flipperSwingR = 0.6 * cheeks - 0.15 * cheeks * Ease.wave(t, hz: 2.4)
-            let gig = DKA.win(t, 2.9, 4.0, 0.2, 0.3)
-            p.squash += 0.05 * gig * Ease.wave(t, hz: 3.2)
-            p.rootY = 0.04 * gig * abs(Ease.wave(t, hz: 1.6))
-            p.rootRoll += 0.05 * gig * Ease.wave(t, hz: 1.6)
-            // blush: hearts at the cheeks pulsing; big hearts rise
-            let pulse = 1 + 0.15 * Ease.wave(t, hz: 2)
-            let b = DKA.win(t, 2.35, 4.2, 0.3, 0.4)
-            if b > 0.01 {
-                s.append(CosyKit.spr(.heart, .head, x: 0.38, y: -0.15, z: 1.0, size: 0.2 * pulse * b, alpha: 0.9 * b, rot: 0.2, tint: DKA.pink))
-                s.append(CosyKit.spr(.heart, .head, x: -0.38, y: -0.15, z: 1.0, size: 0.2 * pulse * b, alpha: 0.9 * b, rot: -0.2, tint: DKA.pink))
-            }
-            CosyKit.rise(&s, .heart, t: t, t0: 2.4, t1: 3.9, n: 6, life: 1.3, anchor: .head, x: 0.05, spread: 0.3,
-                         y0: 0.55, dy: 1.0, size: 0.3, seed: 31)
-            if let m = DKA.pop(.exclamation, t: t, s0: 1.1, s1: 1.9, x: -0.05, y: 0.75, size: 0.4) { s.append(m) }
+            let r = u - BeatKit.reactionDelay
+            // unaware, then she turns toward him at the last second
+            let notice = R(u, 0.42, 0.68)
+            p.gazeX = -0.5 * (1 - R(u, 0.3, 0.45)) + 0.4 * notice
+            p.headYaw = 0.3 * notice
+            p.rootYaw = 0.6 * notice
+            // freeze: pushed away a little, wide eyes, browLift, blush floods
+            let fr = R(r, 0.70, 0.80)
+            p.rootX = -0.05 * fr * (1 - R(u, 2.4, 2.7))
+            p.headRoll = 0.16 * fr + 0.05 * BeatKit.settle(r, at: 0.8, hz: 3, damp: 7)
+            p.headYaw += -0.35 * fr * (1 - R(u, 1.3, 1.6))
+            p.browLift = 0.6 * fr * (1 - R(u, 1.3, 1.7))
+            p.eyeOpen = 1 + 0.18 * fr * (1 - R(u, 1.3, 1.6))
+            p.blush = R(r, 0.78, 1.0)
+            p.squash = 0.12 * fr * (1 - R(u, 1.2, 1.4))
+            p.flipperRaiseL = 0.45 * fr; p.flipperRaiseR = 0.45 * fr
+            // melt: covers her face with the near flipper, shoulders shrug, eyes squeezed
+            let m = R(u, 1.3, 1.65) * (1 - R(u, 2.1, 2.3))
+            p.squeeze = 0.6 * m
+            p.squash += -0.1 * m
+            p.flipperRaiseL = 0.45 * fr * (1 - m) + 1.45 * m
+            p.flipperSwingL = -0.9 * m
+            p.flipperRaiseR = 0.45 * fr * (1 - m) + 1.3 * m
+            p.flipperSwingR = -0.8 * m
+            p.headPitch = 0.2 * m
+            p.rootRoll += 0.05 * m * sin(2 * .pi * 2.2 * (u - 1.3))
+            // peek: flipper drops a bit, one wide eye over it, looks at him
+            let pk = R(u, 2.1, 2.3)
+            p.flipperRaiseL += -0.35 * pk; p.flipperSwingL += 0.25 * pk
+            p.eyeOpen *= 1 - 0.1 * pk
+            p.gazeX += 0.5 * pk
+            p.headRoll += -0.2 * pk
+            p.rootYaw += 0.15 * pk
+            // ending: look down shyly
+            let dn = R(u, 2.35, 2.65)
+            p.headPitch += 0.25 * dn; p.gazeY = -0.4 * dn; p.gazeX -= 0.5 * pk * dn
+            p.lidDroop = 0.4 * dn
+            p.inFront = u > 1.3 && u < 2.4 ? true : nil
         }
         p.sprites = s
-        return p
+        return p.weighted(R(t, 0, 0.08) * (1 - R(t, duration - 0.3, duration)))
     }
 }
 
-// MARK: - 2. head bonk + rocking hug
+// MARK: - 2. head bonk + hug (plan D2)
 
+/// Both step back, glare, charge and bonk heads (hit-stop, star, bumps), recoil dazed, he tears up and she giggles, then a tight hug.
 enum DuduHeadBonk: CosyDuo {
     static let base = "dudu-head-bonk-hug"
     static let title = "Dudu: head bonk hug"
-    static let duration = 5.0
+    static let content = 3.32
+    static let duration = content + 0.08
+    static let hits = [(at: 0.90, stop: 0.08)]
     static func pose(him: Bool, t: Double) -> ReactionPose {
+        let u = BeatKit.hitStop(t, hits: hits)
         var p = ReactionPose()
-        let k = DKA.k
-        let bonk = 0.9
+        let k = DKA.k, R = BeatKit.ramp
         var s: [ReactionSprite] = []
-        // run-up: crouch (anticipation), charge, impact squash, rebound, dizzy wobble
-        let startT = him ? 0.35 : 0.2
-        p.rootX = k(t, [(0, 0), (startT, 0), (startT + 0.25, -0.1), (bonk, 0.3), (bonk + 0.12, 0.2), (bonk + 0.35, 0.02), (bonk + 0.6, 0.08), (1.9, 0.08), (2.2, 0)])
-        p.rootY = (him ? 0.05 : 0.09) * abs(Ease.wave(t, hz: him ? 3 : 4)) * DKA.win(t, startT + 0.25, bonk - 0.05, 0.05, 0.05)
-        p.bodyLean = k(t, [(0, 0), (startT, 0), (startT + 0.25, -0.12), (bonk - 0.1, 0.25), (bonk + 0.1, -0.1), (bonk + 0.5, 0.0)])
-        p.rootRoll = k(t, [(0, 0), (bonk - 0.05, 0), (bonk + 0.05, -0.12), (bonk + 0.3, 0.08), (bonk + 0.6, 0)]) + 0.05 * DKA.ring(t, bonk + 0.2, hz: 2.5, decay: 2.5)
-        p.squash = k(t, [(0, 0), (startT + 0.25, -0.1), (bonk - 0.12, 0.1), (bonk, -0.3), (bonk + 0.15, 0.12), (bonk + 0.35, -0.04), (bonk + 0.6, 0)])
-        p.headPitch = k(t, [(0, 0), (bonk - 0.05, 0), (bonk + 0.05, -0.3), (bonk + 0.3, 0.1), (bonk + 0.7, 0)])
-        p.headRoll = k(t, [(0, 0), (bonk, 0), (bonk + 0.1, -0.35), (bonk + 0.4, 0.15), (bonk + 0.8, 0.0)]) + 0.1 * DKA.ring(t, bonk + 0.4, hz: 2, decay: 1.2) * DKA.win(t, bonk, 2.0, 0.1, 0.3)
-        // eyes squeezed shut on impact, dazed, then both burst out laughing
-        let daze = DKA.win(t, bonk, 1.9, 0.05, 0.3)
-        p.eyeOpen = 1 - 0.85 * k(t, [(bonk - 0.05, 0), (bonk, 1), (bonk + 0.3, 1), (bonk + 0.5, 0.2), (bonk + 0.7, 0)])
-        p.gazeX = 0.5 * daze * Ease.wave(t, hz: 1.7)
-        p.beakOpen = 0.08 * daze
-        let toward = k(t, [(0, 0), (0.2, 1), (4.6, 1), (5, 0)])
-        p.rootYaw += 0.35 * toward; p.headYaw += 0.2 * toward
-        // flippers: wind-up back while running, flail on impact
-        let run = DKA.win(t, startT + 0.2, bonk, 0.1, 0.05)
-        p.flipperRaiseL = 0.6 * run; p.flipperRaiseR = 0.6 * run
-        p.flipperSwingL = -0.7 * run + 0.5 * daze * Ease.wave(t, hz: 2.5)
-        p.flipperSwingR = -0.7 * run - 0.5 * daze * Ease.wave(t, hz: 2.5)
-        // laugh: wobble with the head thrown back, tight rocking hug
-        let laugh = DKA.win(t, 1.9, 2.9, 0.15, 0.3)
-        let lf = him ? 3.0 : 4.2
-        p.squash += (him ? 0.06 : 0.09) * laugh * Ease.wave(t, hz: lf)
-        p.headPitch += -0.18 * laugh
-        p.beakOpen = max(p.beakOpen, 0.12 * laugh * (0.5 + 0.5 * Ease.wave(t, hz: lf)))
-        p.happyEyes = max(laugh, k(t, [(2.6, 0), (2.9, 1), (4.4, 1), (4.8, 0)]))
-        p.rootY += 0.05 * laugh * abs(Ease.wave(t, hz: lf / 2))
-        let hug = k(t, [(2.5, 0), (3.0, 1), (4.35, 1), (4.8, 0)])
-        let rock = Ease.wave(t, hz: 0.9)
-        p.rootX += 0.22 * hug
-        p.rootRoll += -0.1 * hug + 0.07 * hug * rock
-        p.headRoll += -0.3 * hug
-        p.bodyLean += 0.06 * hug
-        p.squash += -0.03 * hug + 0.015 * hug * Ease.wave(t, hz: 1.8)
-        p.flipperRaiseL += -0.9 * hug; p.flipperRaiseR += -0.6 * hug
-        p.flipperSwingL += 0.9 * hug; p.flipperSwingR += 0.7 * hug
-        // sprites: impact star burst, dizzy stars circling, laughing sparkles, rising hearts
-        DKA.burst(&s, .star, t: t, t0: bonk, n: 6, life: 0.7, anchor: .head, x: 0.6, y: 0.5, reach: 0.55, size: 0.28, seed: 41)
-        if let m = DKA.pop(.impact, t: t, s0: bonk, s1: bonk + 0.5, x: 0.6, y: 0.45, size: 0.55) { s.append(m) }
-        let dz = DKA.win(t, bonk + 0.25, 1.9, 0.15, 0.3)
-        if dz > 0.01 {
-            for i in 0..<3 {
-                let a = 2 * .pi * (Double(i) / 3 + t * 0.9)
-                s.append(CosyKit.spr(.star, .head, x: 0.25 * cos(a), y: 0.7 + 0.08 * sin(a), z: 0.9, size: 0.2, alpha: dz, rot: a))
-            }
+        let hitT = 0.90
+        let late = him ? 0.0 : 0.03                       // she starts a touch after him
+        // position: step back, pull back, charge, recoil
+        p.rootX = k(u, [(0, 0), (0.35, -0.25), (0.55 + late, -0.25), (0.72 + late, -0.36), (hitT, 0.1), (1.05, -0.08), (1.25, -0.14), (1.6, -0.06)])
+        p.rootX += 0.04 * BeatKit.wobble(u, at: 1.05, hz: 3, damp: 6)
+        let face = R(u, 0.05, 0.4)                          // facing each other, three-quarter view
+        p.rootYaw = 0.75 * face * (1 - R(u, 1.5, 2.0)) + 0.5 * R(u, 1.9, 2.3)
+        p.gazeX = 0.5 * face
+        // charge: forward lean + flippers swept back
+        let run = BeatKit.hold(u, 0.70 + late, hitT - 0.02, ramp: 0.05)
+        p.bodyLean = -0.12 * BeatKit.hold(u, 0.5, 0.72, ramp: 0.1) + 0.22 * run
+        p.flipperRaiseL = 0.7 * run; p.flipperRaiseR = 0.7 * run
+        p.flipperSwingL = 0.8 * run; p.flipperSwingR = 0.8 * run          // positive = swept back
+        p.squash = -0.1 * BeatKit.hold(u, 0.5, 0.72, ramp: 0.1) + 0.08 * run
+        p.rootY = 0.06 * abs(sin(2 * .pi * 5 * t)) * run
+        // determined brows then the hit
+        let det = R(u, 0.1, 0.4) * (1 - R(u, hitT, hitT + 0.1))
+        p.browL = 0.85 * det; p.browR = 0.85 * det
+        let impact = BeatKit.hit(u, at: hitT, stop: 0, decay: 0.3)
+        p.squash += -0.14 * impact
+        p.headRoll = -0.3 * impact + 0.1 * BeatKit.wobble(u, at: 1.1, hz: 3, damp: 5)
+        p.headPitch = 0.22 * impact - 0.1 * BeatKit.hold(u, 0.5, 0.72, ramp: 0.1)
+        p.rootRoll = -0.1 * impact + (him ? 1 : -1) * 0.04 * BeatKit.wobble(u, at: 1.05, hz: 2.5, damp: 4)
+        p.squeeze = R(u, hitT, hitT + 0.02) * (1 - R(u, 1.45, 1.6))
+        // daze, then tears (him) / giggles (her)
+        let af = R(u, 1.45, 1.7) * (1 - R(u, 2.2, 2.4))
+        if him {
+            p.tear = 0.55 * af; p.browL = -0.6 * af; p.browR = -0.6 * af
+            p.headPitch += 0.12 * af
+            p.eyeOpen = 1 + 0.05 * af
+        } else {
+            let g = BeatKit.hold(u, 1.5, 2.2, ramp: 0.15)
+            p.happyEyes = g
+            p.beakOpen = 0.1 * g * (0.5 + 0.5 * sin(2 * .pi * 5 * t))
+            p.squash += 0.06 * g * sin(2 * .pi * 5 * t)
+            p.rootY += 0.03 * g * abs(sin(2 * .pi * 2.5 * t))
+            p.headPitch += -0.12 * g
         }
-        DKA.burst(&s, .sparkle, t: t, t0: 2.0, n: 4, life: 0.9, anchor: .head, x: 0.0, y: 0.6, reach: 0.6, size: 0.2, seed: 51)
-        CosyKit.rise(&s, .heart, t: t, t0: 3.0, t1: 4.4, n: him ? 5 : 7, life: 1.3, anchor: .head, x: 0.5, spread: 0.3,
-                     y0: 0.4, dy: 1.1, size: 0.28, seed: him ? 61 : 71)
+        // hug: arms wrap, sway once, hold, eyes closed
+        let hg = R(u, 2.05, 2.55)
+        p = p.adding(ContactKit.hugWrap(hg))
+        p.rootX += -0.2 * hg
+        let sway = R(u, 2.6, 2.8) * sin(2 * .pi * 0.9 * (u - 2.6))
+        p.rootRoll += 0.05 * sway
+        p.squash += 0.012 * hg * sin(2 * .pi * 1.8 * u)
+        p.lineEyes = max(p.lineEyes, 0.55 * R(u, 2.4, 2.65))
+        p.rootYaw = max(0, p.rootYaw)
+        // props: one hit star (his window), dust + speed lines behind each runner, a bump on each head that fades in the hug
+        if him, u >= hitT, u < hitT + 0.5 {
+            let a = (u - hitT) / 0.5
+            s.append(CosyKit.spr(.hitStar, .head, x: 0.75, y: 0.5, z: 1.0, size: 0.58 - 0.12 * a, alpha: 1 - R(a, 0.6, 1), rot: 0.15))
+        }
+        let dust = BeatKit.hold(u, 0.72 + late, hitT + 0.1, ramp: 0.05)
+        if dust > 0.01 {
+            let ph = (u - 0.72) * 5
+            s.append(CosyKit.spr(.speedLines, .head, x: -0.6, y: -0.5, z: 0.5, size: 0.45, alpha: 0.8 * dust, front: false))
+            s.append(CosyKit.spr(.dustPuff, .root, x: -0.1 - 0.08 * ph.truncatingRemainder(dividingBy: 1), y: 0.12, z: 0.9, size: 0.32, alpha: 0.7 * dust))
+        }
+        let bump = R(u, 1.0, 1.2) * (1 - 0.7 * R(u, 2.3, 3.0))
+        if bump > 0.01 { s.append(CosyKit.spr(.bumpLump, .head, x: 0.42, y: 0.52, z: 0.9, size: 0.3 * bump, alpha: bump)) }
+        if him { p.inFront = (u > 0.85 && u < 1.45) || u > 2.1 }
         p.sprites = s
-        return p
+        return p.weighted(R(t, 0, 0.08) * (1 - R(t, duration - 0.3, duration)))
     }
 }

@@ -56,9 +56,16 @@ struct Draw {
   float partDark, bareLift, ivoryScale, ivoryWarm;
   int   isShell, hasMaps, hasMap, useVColor;
   int   kind;            // 0 fur, 1 felt/standard, 2 eye (glossy), 3 highlight (unlit white)
-  float clearcoat, pad1, pad2;
+  float clearcoat, pad1, pad2, blush;
   float4 tintCol;        // rgb: fur tint colour (linear), a: brightness floor
 };
+
+#define CHEEK_X 0.50
+#define CHEEK_Y 1.66
+#define CHEEK_Z 0.80
+#define CHEEK_RX 0.2
+#define CHEEK_RY 0.15
+#define CHEEK_RZ 0.4
 
 struct VOut {
   float4 position [[position]];
@@ -272,6 +279,16 @@ fragment float4 fs_main(VOut in [[stage_in]],
     float dark = 1.0 - smoothstep(0.05, 0.3, lum);
     float3 pink = d.tintCol.rgb * (d.tintCol.a + 5.0 * lum);
     albedo = mix(albedo, pink, dark * d.pad2);
+  }
+
+  // FACE: cheek blush (couple mode). blush = 0 skips this block entirely.
+  if (d.kind == 0 && d.blush > 0.0) {
+    float3 q = in.furPos;
+    float2 e = float2(abs(q.x) - CHEEK_X, q.y - CHEEK_Y);
+    float m = 1.0 - smoothstep(0.0, 1.0, length(float3(e.x / CHEEK_RX, e.y / CHEEK_RY, (q.z - CHEEK_Z) / CHEEK_RZ)));
+    float lum2 = dot(albedo, float3(0.3333));
+    float3 bp = float3(0.95, 0.20, 0.30) * (0.35 + 1.2 * lum2);
+    albedo = mix(albedo, bp, saturate(m * d.blush * 0.85));
   }
 
   float3 N = normalize(in.worldNormal);

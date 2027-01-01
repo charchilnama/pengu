@@ -42,6 +42,8 @@ enum SpriteKind: Int, CaseIterable {
     // props
     case cameraFlash, clock, comb, paperPlane, rocket, net, blanket, umbrella, throne, ruleBook, shoppingBag, ball
     case stopwatch, guitar, bee, butterfly, rock, scoreCard, bug, bigScarf
+    // ---- couple scenes v3 (docs/COUPLE_DUDU_PLAN.md WP5). Appended; artwork in Render/SpriteAtlas.swift (+ Resources/sprites/<kind>.svg)
+    case scarfLong, blanketDrape, tearDrop, bumpLump, hitStar, dustPuff, speedLines, gloveL, gloveR, hairBowProp, heartSmall, shiverMarks, angerVein, creamDab
 }
 
 /// Where a sprite's position is measured from (model units; the penguin is about 2.6 tall, facing +z toward the camera).
@@ -75,7 +77,7 @@ struct ReactionPose: Equatable {
     var happyEyes = 0.0
     // beak: lower beak opening (radians)
     var beakOpen = 0.0
-    // flippers: raise (z, radians, + = out/up), swing (x, radians, + = forward) per side. "L" is the penguin's left (+x).
+    // flippers: raise (z, radians, + = out/up), swing (x, radians, verified in the lab: NEGATIVE = forward) per side. "L" is the penguin's left (+x).
     var flipperRaiseL = 0.0, flipperRaiseR = 0.0
     var flipperSwingL = 0.0, flipperSwingR = 0.0
     // body: squash/stretch (+ = taller and thinner), lean (pitch, + = forward), root offset in model units, roll/yaw
@@ -90,6 +92,14 @@ struct ReactionPose: Equatable {
     // feet: rotation about x (+ tips toes down/back, - tips toes forward), lift (model units, + = up)
     var feetRotL = 0.0, feetRotR = 0.0
     var feetLiftL = 0.0, feetLiftR = 0.0
+
+    // face (couple scenes v3, docs/COUPLE_DUDU_PLAN.md WP1). All 0 = unchanged. Rendered by PenguinRenderer.
+    /// Brow per eye: -1 sad (inner end up), 0 none, +1 angry (inner end down). `browLift` raises / lowers both.
+    var browL = 0.0, browR = 0.0, browLift = 0.0
+    /// `> <` squeezed eyes, `— —` flat closed eyes, tongue out of the lower beak, tears welling, extra cheek blush, lowered lids (all 0...1).
+    var squeeze = 0.0, lineEyes = 0.0, tongue = 0.0, tear = 0.0, blush = 0.0, lidDroop = 0.0
+    /// Couple scenes: which window is ordered in front this frame (nil = no change). Used by the preview tool now, by PetController later.
+    var inFront: Bool? = nil
 
     /// Props and particles for this frame (pure function of time, like everything else).
     var sprites: [ReactionSprite] = []
@@ -109,7 +119,33 @@ struct ReactionPose: Equatable {
         p.rootScale = 1 + (rootScale - 1) * w
         p.rootWidth = 1 + (rootWidth - 1) * w
         p.feetRotL *= w; p.feetRotR *= w; p.feetLiftL *= w; p.feetLiftR *= w
+        p.browL *= w; p.browR *= w; p.browLift *= w
+        p.squeeze *= w; p.lineEyes *= w; p.tongue *= w; p.tear *= w; p.blush *= w; p.lidDroop *= w
         for i in p.sprites.indices { p.sprites[i].alpha *= w }
+        return p
+    }
+
+    /// Adds another pose fragment on top (helpers in ContactKit / BeatKit return fragments): additive channels sum,
+    /// eyeOpen / rootScale / rootWidth multiply, sprites concatenate, the last non-nil `inFront` wins.
+    func adding(_ o: ReactionPose) -> ReactionPose {
+        var p = self
+        p.headYaw += o.headYaw; p.headPitch += o.headPitch; p.headRoll += o.headRoll
+        p.gazeX += o.gazeX; p.gazeY += o.gazeY
+        p.eyeOpen *= o.eyeOpen
+        p.happyEyes = max(p.happyEyes, o.happyEyes)
+        p.beakOpen += o.beakOpen
+        p.flipperRaiseL += o.flipperRaiseL; p.flipperRaiseR += o.flipperRaiseR
+        p.flipperSwingL += o.flipperSwingL; p.flipperSwingR += o.flipperSwingR
+        p.squash += o.squash; p.bodyLean += o.bodyLean
+        p.rootX += o.rootX; p.rootY += o.rootY; p.rootRoll += o.rootRoll; p.rootYaw += o.rootYaw
+        p.rootScale *= o.rootScale; p.rootWidth *= o.rootWidth
+        p.feetRotL += o.feetRotL; p.feetRotR += o.feetRotR; p.feetLiftL += o.feetLiftL; p.feetLiftR += o.feetLiftR
+        p.browL += o.browL; p.browR += o.browR; p.browLift += o.browLift
+        p.squeeze = max(p.squeeze, o.squeeze); p.lineEyes = max(p.lineEyes, o.lineEyes)
+        p.tongue = max(p.tongue, o.tongue); p.tear = max(p.tear, o.tear)
+        p.blush = max(p.blush, o.blush); p.lidDroop = max(p.lidDroop, o.lidDroop)
+        if o.inFront != nil { p.inFront = o.inFront }
+        p.sprites += o.sprites
         return p
     }
 }

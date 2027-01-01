@@ -9,6 +9,9 @@ let assets = proj.appendingPathComponent("Resources/penguin")
 guard let device = MTLCreateSystemDefaultDevice() else { fatalError("no Metal") }
 let library = try device.makeLibrary(source: String(contentsOf: proj.appendingPathComponent("Resources/Shaders/PenguinShaders.metal"), encoding: .utf8), options: nil)
 let renderer = try PenguinRenderer(device: device, library: library, assets: assets)
+// couple previews: HER=1 -> pink fur + hair bow, HIM=1 -> bow tie
+if ProcessInfo.processInfo.environment["HER"] != nil { renderer.furPink = 1; renderer.outfit = [OutfitWear(id: "hairbow")] }
+if ProcessInfo.processInfo.environment["HIM"] != nil { renderer.outfit = [OutfitWear(id: "bowtie")] }
 let queue = device.makeCommandQueue()!
 
 final class Offscreen {
@@ -158,6 +161,10 @@ func save(_ img: CGImage, _ url: URL) {
 let outDir = root.appendingPathComponent("out")
 try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 let want = Array(CommandLine.arguments.dropFirst())
+// A requested react:<clip> that does not exist is an error, not a silent no-op (couple_gif.py relies on the exit code).
+for w in want where w.hasPrefix("react:") && !scenarios.contains(where: { $0.name == w }) {
+    FileHandle.standardError.write(Data("brainlab: no such reaction clip '\(w.dropFirst(6))'\n".utf8)); exit(2)
+}
 
 
 // ---- sprite pass tests:  sprite-atlas (contact sheet)  /  sprite-demo (penguin + demo sprites, transparent / light / dark) ----
@@ -223,7 +230,10 @@ MainActor.assumeIsolated {
         let brain = PenguinBrain(renderer: renderer)
         if sc.name.hasSuffix("-him") { brain.personality = .him } else if sc.name.hasSuffix("-her") { brain.personality = .her }
         if sc.name.hasPrefix("micro") { brain.idleReactionsBlocked = true; brain.automaticReactions = false }
-        var imgs: [CGImage] = [], lifts: [Double] = []
+        var imgs: [CGImage] = [], lifts: [Double] = [], orders: [String] = []
+        // Layering for the couple preview: the clip's own `inFront` per frame (1 / 0 / - = unset). Evaluated from the same pure clip
+        // function the brain plays (clip starts at t = 0.3), so no accessor in PenguinBrain is needed.
+        let clipType: (any PetReaction.Type)? = sc.name.hasPrefix("react:") ? ReactionCatalog.named(String(sc.name.dropFirst(6))) : nil
         var t = 0.0, evI = 0, fI = 0
         let dt = 1.0 / 60
         var stillMax = 0.0, log: [String] = []
@@ -235,7 +245,10 @@ MainActor.assumeIsolated {
             brain.update(motion: sc.motion(t), dt: dt)
             if brain.wantsToStayStill { stillMax = t }
             if ProcessInfo.processInfo.environment["NOSPRITES"] != nil { renderer.sprites = [] }
-            if fI < sorted.count && t >= sorted[fI] { imgs.append(renderFrame()); lifts.append(sc.lift(t)); fI += 1 }
+            if fI < sorted.count && t >= sorted[fI] {
+                imgs.append(renderFrame()); lifts.append(sc.lift(t)); fI += 1
+                if let c = clipType, let f = c.pose(at: min(max(0, t - 0.3), c.duration)).inFront { orders.append(f ? "1" : "0") } else { orders.append("-") }
+            }
             if sc.name == "idle-micro" && Int(t * 60) % 30 == 0 { log.append(String(format: "%.1f flipL=%.2f head=%.2f", t, renderer.pose["flipper_L"]!.rotation.z, renderer.pose["head"]!.rotation.y)) }
             t += dt
         }
@@ -243,6 +256,8 @@ MainActor.assumeIsolated {
             // Individual frames (for assembling an animated preview); no contact sheet.
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             for (i, im) in imgs.enumerated() { save(im, URL(fileURLWithPath: dir).appendingPathComponent(String(format: "f%03d.png", i))) }
+            try? (orders.joined(separator: "\n") + "\n").write(toFile: dir + "/order.txt", atomically: true, encoding: .utf8)
+            if let c = clipType { try? String(format: "%.4f\n", c.duration).write(toFile: dir + "/duration.txt", atomically: true, encoding: .utf8) }
         } else if !imgs.isEmpty { save(strip(imgs, lifts: lifts, label: sc.name), outDir.appendingPathComponent("\(sc.name).png")) }
         print(sc.name, "frames", imgs.count, "wantsToStayStill until", String(format: "%.2f", stillMax))
     }

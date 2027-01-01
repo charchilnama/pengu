@@ -20,7 +20,7 @@ swiftc -swift-version 6 -parse-as-library -o "$T/ct" $A/ClaudeSettingsFile.swift
 
 echo "== adapter -> router"
 swiftc -O -swift-version 5 -parse-as-library -o "$T/cr" Tests/CodexRouterTests.swift $C/CodexPayloadAdapter.swift \
-  $A/AgentContract.swift $A/DiffEngine.swift $A/AgentEventRouter.swift $A/SessionStore.swift $A/AskQuestion.swift $A/TerminalJump.swift $A/Antigravity/AntigravityAdapter.swift \
+  $A/AgentContract.swift $A/DiffEngine.swift $A/AgentEventRouter.swift $A/SessionStore.swift $A/SessionScreen.swift $A/AskQuestion.swift $A/TerminalJump.swift $A/Antigravity/AntigravityAdapter.swift \
   Sources/Pengu/Brain/ReactionPolicy.swift Sources/Pengu/Support/PenguLog.swift \
   Sources/Pengu/Recap/RecapLogic.swift Sources/Pengu/Recap/RecapRecorder.swift || { echo "FAIL build router"; exit 1; }
 "$T/cr" || fail=1

@@ -82,3 +82,17 @@ Compare with `|actual - expected| <= abs + rel * |expected|`. Enums, strings, bo
 - Agent text transforms (router, installers' JSON merge, Codex/Antigravity adapters, helper reply mapping, `DiffEngine`, chat parser, recap): not exported yet; only the timeouts and event tables are in `params.json`. `PenguHook/main.swift` is a top-level script, so its constants are `copied`.
 - The actual sound samples and the real Ed25519 release key (by design).
 - Values marked `origin: copied` in `params.json` can drift if the Swift source changes without a re-export check; the head item boxes are verified against `PetGeometry.setHeadgear` at export time, the others are not.
+
+## Metal reference renders
+
+`windows/spec/render/` holds the Metal (macOS) reference renders that the Windows renderer is compared against, plus `manifest.json` (one entry per image: file, state, view, t, width, height, shellScale, camera {fov, eye, target, near, far}, msaa, background).
+
+The set is states {rest, idle, walk, happy} x views {pet, front, threeQuarter (-30 deg), side (90), back (180)}, 20 PNGs, named `<state>_<view>_t<0.00>.png` (the same rule as `Pengu.RenderCli --all`). Each is 600x720, 4x MSAA, transparent premultiplied PNG, no outfits, sprites or mask, contact shadow on (the Windows tool draws it too). `t` is 0.1 for walk, 0.22 for happy, 0 for idle and rest. `rest` uses no pose override (rest transforms); the others use `PenguinPoses.pose(for:at:)` applied with the animator's rig mapping, without blink or cross-fade, eyeOpen 1 and the pose's own happy eyes (happy only). Shell scale is `recommendedShellScale(pixelHeight)` with pixelHeight = 540 for `pet` and 720 otherwise. Cameras: `pet` is `PetGeometry.camera(aspect: 600/720)` (fov 30, target (0, 2.09, 0), distance 9.867, elevation 0.45); stage views are `PenguinView.camera(aspect: 600/720)` (fov 30 because the aspect is >= 0.8, target (0, 1.22, 0), distance 8.8, elevation 0.55); near 0.1, far 100. These are numerically identical to `PenguinCamera.Pet/Stage` in `Pengu.Core/PenguinScene.cs`, so there is no camera difference.
+
+Regenerate (macOS, from the repository root; builds the offscreen bench with swiftc, never the app):
+
+```
+sh tools/bench/build.sh && tools/bench/penguin-bench specrender windows/spec/render
+```
+
+The output is deterministic on the same machine (two runs are byte-identical). Compare silhouettes by IoU on the mask `alpha > 127`, required IoU >= 0.99. Pixel colours are not compared.

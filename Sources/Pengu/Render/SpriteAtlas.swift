@@ -3,10 +3,10 @@ import CoreGraphics
 import Metal
 
 /// Procedural artwork for every `SpriteKind`, drawn once with CoreGraphics into one premultiplied RGBA atlas
-/// (8 x 12 cells of 128 px; cell index = SpriteKind.rawValue). Colours are display (sRGB) values, drawn as-is.
+/// (8 x 14 cells of 128 px; cell index = SpriteKind.rawValue). Colours are display (sRGB) values, drawn as-is.
 /// Each artwork fills a "content rect" of the cell whose aspect (w/h) is `aspect(for:)`.
 enum SpriteAtlas {
-    static let cellPx = 128, cols = 8, rows = 12   // 96 cells (92 SpriteKinds today)
+    static let cellPx = 128, cols = 8, rows = 14   // 112 cells (106 SpriteKinds today)
     static var widthPx: Int { cols * cellPx }
     static var heightPx: Int { rows * cellPx }
     static let pad = 4
@@ -134,6 +134,19 @@ enum SpriteAtlas {
         case .scoreCard: 0.8
         case .bug: 1.2
         case .bigScarf: 2.0
+        case .scarfLong: 2.6
+        case .blanketDrape: 2.4
+        case .tearDrop: 0.7
+        case .bumpLump: 1.1
+        case .hitStar: 1.0
+        case .dustPuff: 1.5
+        case .speedLines: 1.3
+        case .gloveL, .gloveR: 0.9
+        case .hairBowProp: 1.5
+        case .heartSmall: 1.0
+        case .shiverMarks: 1.7
+        case .angerVein: 1.0
+        case .creamDab: 0.9
         default: 1.0
         }
     }
@@ -1203,6 +1216,327 @@ enum SpriteAtlas {
             c.setFillColor(col(0xFFFFFF)); for i in 0..<9 { c.fill(CGRect(x: W * (0.04 + CGFloat(i) * 0.11), y: 0, width: W * 0.05, height: H)) }
             c.restoreGState()
             c.addPath(band); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(3.5); c.strokePath()
+        default:
+            drawProp(k, c, s)
+        }
+    }
+
+    // MARK: WP5 props (flat-cute: thin dark outline of the same hue family, one soft highlight)
+
+    /// Fill several shapes as ONE silhouette: outline pass first, then fill pass (no inner outline lines).
+    private static func merged(_ c: CGContext, _ paths: [CGPath], fill: UInt32, line: UInt32, w: CGFloat) {
+        c.setStrokeColor(col(line)); c.setLineWidth(w); c.setLineJoin(.round)
+        for p in paths { c.addPath(p); c.strokePath() }
+        c.setFillColor(col(fill)); for p in paths { c.addPath(p); c.fillPath() }
+    }
+    private static func clipTo(_ c: CGContext, _ paths: [CGPath], _ body: () -> Void) {
+        c.saveGState(); let m = CGMutablePath(); for p in paths { m.addPath(p) }; c.addPath(m); c.clip(); body(); c.restoreGState()
+    }
+    private static func ellP(_ r: CGRect) -> CGPath { CGPath(ellipseIn: r, transform: nil) }
+
+    private static func drawProp(_ k: SpriteKind, _ c: CGContext, _ s: CGSize) {
+        let W = s.width, H = s.height
+        func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * W, y: y * H) }
+        func Rc(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * W, y: y * H, width: w * W, height: h * H) }
+        switch k {
+        case .scarfLong:
+            let tw = H * 0.3
+            let lx = W * 0.075, rx = W * 0.9, lb = H * 0.4, rb = H * 0.1
+            let band = CGMutablePath()
+            band.move(to: CGPoint(x: lx, y: lb)); band.addLine(to: CGPoint(x: lx, y: H * 0.66))
+            band.addCurve(to: P(0.3, 0.6), control1: P(0.075, 0.9), control2: P(0.2, 0.86))
+            band.addCurve(to: P(0.56, 0.56), control1: P(0.4, 0.46), control2: P(0.46, 0.72))
+            band.addCurve(to: P(0.8, 0.8), control1: P(0.66, 0.46), control2: P(0.7, 0.86))
+            let tail = CGMutablePath()
+            tail.move(to: P(0.8, 0.8)); tail.addCurve(to: CGPoint(x: rx, y: H * 0.42), control1: P(0.93, 0.74), control2: P(0.84, 0.56))
+            tail.addLine(to: CGPoint(x: rx, y: rb))
+            for (x, yb) in [(lx, lb), (rx, rb)] {
+                for i in 0..<5 {
+                    let fx = x - tw / 2 + tw * (CGFloat(i) + 0.5) / 5
+                    let strand = [CGPoint(x: fx, y: yb + 2), CGPoint(x: fx + (i % 2 == 0 ? -1 : 1), y: yb - H * 0.15)]
+                    line(c, strand, 0x7A1030, 4.0); line(c, strand, i % 2 == 0 ? 0xE8365D : 0xFFF2D8, 2.0)
+                }
+            }
+            func strip(_ path: CGPath, _ w: CGFloat) {
+                c.saveGState(); c.setLineCap(.butt); c.setLineJoin(.round)
+                c.addPath(path); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(w + 6); c.strokePath()
+                c.addPath(path); c.setStrokeColor(col(0xE8365D)); c.setLineWidth(w); c.strokePath()
+                c.addPath(path); c.setLineWidth(w); c.replacePathWithStrokedPath(); c.clip()
+                c.drawLinearGradient(gradient(0xFF7A98, 0xC82650), start: P(0.5, 1), end: P(0.5, 0), options: [])
+                c.addPath(path); c.setLineWidth(w); c.setStrokeColor(col(0x8A1636, 0.3)); c.setLineDash(phase: 0, lengths: [1.3, 2.5]); c.strokePath()
+                c.setLineDash(phase: 0, lengths: [])
+                // uneven fold shade: dark strip hugging the lower edge
+                c.translateBy(x: 0, y: -w * 0.36); c.addPath(path); c.setStrokeColor(col(0x7A1030, 0.26)); c.setLineWidth(w * 0.5); c.strokePath()
+                c.restoreGState()
+            }
+            strip(band, tw); strip(tail, tw)
+            c.saveGState(); c.setFillColor(col(0xFFF2D8))
+            for (x, yb) in [(lx, lb), (rx, rb)] {
+                c.fill(CGRect(x: x - tw / 2, y: yb + H * 0.1, width: tw, height: H * 0.065))
+                c.fill(CGRect(x: x - tw / 2, y: yb + H * 0.2, width: tw, height: H * 0.03))
+            }
+            c.restoreGState()
+            // soft knot / overlap at the right neck point
+            let kn = CGPath(roundedRect: CGRect(x: W * 0.745, y: H * 0.5, width: W * 0.1, height: H * 0.5), cornerWidth: W * 0.04, cornerHeight: W * 0.04, transform: nil)
+            c.saveGState(); c.translateBy(x: W * 0.795, y: H * 0.75); c.rotate(by: -0.35); c.translateBy(x: -W * 0.795, y: -H * 0.75)
+            c.addPath(kn); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(6.4); c.setLineJoin(.round); c.strokePath()
+            c.addPath(kn); c.setFillColor(col(0xE8365D)); c.fillPath()
+            gradFill(c, kn, top: 0xFF7A98, bottom: 0xC82650, rect: kn.boundingBox)
+            clipTo(c, [kn]) { c.setStrokeColor(col(0x8A1636, 0.35)); c.setLineWidth(1.4); for i in 1..<5 { let y = H * (0.5 + 0.1 * CGFloat(i)); c.move(to: CGPoint(x: 0, y: y)); c.addLine(to: CGPoint(x: W, y: y)) }; c.strokePath() }
+            c.addPath(kn); c.setStrokeColor(col(0x7A1030)); c.setLineWidth(3.2); c.strokePath()
+            c.restoreGState()
+
+        case .blanketDrape:
+            let edge: UInt32 = 0xB8457A
+            func top(_ dy: CGFloat, _ p: CGMutablePath, move: Bool) {
+                if move { p.move(to: P(0.02, 0.9 - dy)) } else { p.addLine(to: P(0.98, 0.9 - dy)) }
+                if move {
+                    p.addCurve(to: P(0.5, 0.82 - dy), control1: P(0.2, 0.99 - dy), control2: P(0.36, 0.82 - dy))
+                    p.addCurve(to: P(0.98, 0.9 - dy), control1: P(0.64, 0.82 - dy), control2: P(0.8, 0.99 - dy))
+                } else {
+                    p.addCurve(to: P(0.5, 0.82 - dy), control1: P(0.8, 0.99 - dy), control2: P(0.64, 0.82 - dy))
+                    p.addCurve(to: P(0.02, 0.9 - dy), control1: P(0.36, 0.82 - dy), control2: P(0.2, 0.99 - dy))
+                }
+            }
+            // scalloped, uneven hem (right to left)
+            let scallops: [(CGFloat, CGFloat, CGFloat)] = [(0.8, 0.2, 0.08), (0.62, 0.15, 0.04), (0.42, 0.2, 0.09), (0.2, 0.14, 0.03), (0.02, 0.18, 0.08)]
+            func addScallops(_ q: CGMutablePath) {
+                var px: CGFloat = 0.98
+                for (x, y, cy) in scallops { q.addQuadCurve(to: P(x, y), control: P((px + x) / 2, cy)); px = x }
+            }
+            let hem = CGMutablePath(); hem.move(to: P(0.98, 0.17)); addScallops(hem)
+            let p = CGMutablePath()
+            top(0, p, move: true)
+            p.addLine(to: P(0.98, 0.17))
+            addScallops(p)
+            p.closeSubpath()
+            c.addPath(p); c.setFillColor(col(0xFF9CC4)); c.fillPath()
+            clipTo(c, [p]) {
+                gradFill(c, p, top: 0xFFB8D4, bottom: 0xF284B0, rect: Rc(0, 0, 1, 1))
+                // plaid that bends with the folds
+                func warp(_ u: CGFloat, _ v: CGFloat) -> CGPoint {
+                    let f = sin(u * 2 * .pi * 3 + 0.6)
+                    return P(u + 0.012 * f * sin(v * .pi), v + 0.03 * f * (1 - v * 0.4))
+                }
+                c.setLineCap(.butt)
+                for i in 0..<14 {
+                    let u = 0.02 + CGFloat(i) * 0.075
+                    let pts = (0...16).map { warp(u, CGFloat($0) / 16) }
+                    line(c, pts, 0xFFFFFF, W * 0.03, alpha: 0.5)
+                }
+                for i in 0..<4 {
+                    let v = 0.14 + CGFloat(i) * 0.2
+                    let pts = (0...40).map { warp(CGFloat($0) / 40, v) }
+                    line(c, pts, 0xE8508A, H * 0.07, alpha: 0.4)
+                }
+                // three soft vertical drape folds: shade + light edge
+                for (xc, w) in [(0.2, 0.05), (0.5, 0.06), (0.8, 0.05)] as [(CGFloat, CGFloat)] {
+                    let f = CGMutablePath(); f.move(to: P(xc, 0.85)); f.addQuadCurve(to: P(xc - 0.01, 0.1), control: P(xc + 0.012, 0.5))
+                    cpath(c, f, 0xB8457A, W * w, alpha: 0.26)
+                    let g = CGMutablePath(); g.move(to: P(xc + w * 0.9, 0.85)); g.addQuadCurve(to: P(xc + w * 0.9 - 0.01, 0.1), control: P(xc + w * 0.9 + 0.012, 0.5))
+                    cpath(c, g, 0xFFFFFF, W * 0.01, alpha: 0.45)
+                }
+                c.setFillColor(col(0xB8457A, 0.14)); c.fill(CGRect(x: 0, y: 0, width: W, height: H * 0.2))
+                // stitched edge above the hem scallops
+                c.saveGState(); c.translateBy(x: 0, y: H * 0.075)
+                c.addPath(hem); c.setStrokeColor(col(0xFFF2D8, 0.9)); c.setLineWidth(1.6); c.setLineDash(phase: 0, lengths: [3.2, 2.6]); c.strokePath()
+                c.restoreGState()
+                // cream folded-over hem band along the top
+                let band = CGMutablePath(); top(0, band, move: true); top(0.17, band, move: false); band.closeSubpath()
+                c.addPath(band); c.setFillColor(col(0xFFF2D8)); c.fillPath()
+                gradFill(c, band, top: 0xFFFBEC, bottom: 0xF3DCC2, rect: Rc(0, 0.6, 1, 0.4))
+                // soft contact shade under the band and fold shadows crossing it
+                let under = CGMutablePath(); top(0.17, under, move: true)
+                cpath(c, under, 0xA83A6C, 2.2, alpha: 0.55)
+                for xc in [0.2, 0.5, 0.8] as [CGFloat] { cpath(c, { let q = CGMutablePath(); q.move(to: P(xc, 0.98)); q.addLine(to: P(xc, 0.68)); return q }(), 0xC8A488, W * 0.04, alpha: 0.18) }
+                let sh = CGMutablePath(); sh.move(to: P(0.08, 0.84)); sh.addCurve(to: P(0.46, 0.8), control1: P(0.2, 0.92), control2: P(0.34, 0.78))
+                cpath(c, sh, 0xFFFFFF, 2.0, alpha: 0.7)
+            }
+            c.addPath(p); c.setStrokeColor(col(edge)); c.setLineWidth(2.6); c.setLineJoin(.round); c.strokePath()
+
+        case .tearDrop:
+            let r = Rc(0.14, 0.04, 0.72, 0.92)
+            let d = drop(r)
+            fillStroke(c, d, fill: col(0x62B8F4), line: col(0x1E5FA0), width: 5)
+            gradFill(c, d, top: 0xA6E0FF, bottom: 0x3C8EE0, rect: r)
+            c.addPath(d); c.setStrokeColor(col(0x1E5FA0)); c.setLineWidth(3.2); c.strokePath()
+            let hl = CGMutablePath(); hl.addEllipse(in: Rc(0.28, 0.3, 0.14, 0.26))
+            c.saveGState(); c.translateBy(x: 0, y: 0); c.setFillColor(col(0xFFFFFF, 0.85)); c.addPath(hl); c.fillPath(); c.restoreGState()
+            gloss(c, Rc(0.3, 0.2, 0.08, 0.07), 0.8)
+
+        case .bumpLump:
+            let e = ellP(Rc(0.03, 0.2, 0.78, 0.62))
+            let cutY = H * 0.28, chord = 0.3 * W, midX = 0.42 * W
+            c.saveGState(); c.clip(to: CGRect(x: 0, y: cutY, width: W, height: H))
+            c.addPath(e); c.setStrokeColor(col(0xA8482A)); c.setLineWidth(8); c.strokePath()
+            c.addPath(e); c.setFillColor(col(0xFFB4A0)); c.fillPath()
+            clipTo(c, [e]) {
+                c.drawRadialGradient(CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [col(0xFFD6C4), col(0xF2907C)] as CFArray, locations: [0, 1])!,
+                                     startCenter: P(0.3, 0.68), startRadius: 0, endCenter: P(0.4, 0.5), endRadius: W * 0.46, options: [.drawsAfterEndLocation])
+            }
+            c.addPath(e); c.setStrokeColor(col(0xA8482A)); c.setLineWidth(3.6); c.strokePath()
+            c.restoreGState()
+            let lip = ellP(CGRect(x: midX - chord, y: cutY - H * 0.07, width: chord * 2, height: H * 0.14))
+            c.saveGState(); c.clip(to: CGRect(x: 0, y: 0, width: W, height: cutY))
+            c.addPath(lip); c.setStrokeColor(col(0xA8482A)); c.setLineWidth(8); c.strokePath()
+            c.addPath(lip); c.setFillColor(col(0xF2907C)); c.fillPath()
+            c.addPath(lip); c.setStrokeColor(col(0xA8482A)); c.setLineWidth(3.6); c.strokePath()
+            c.restoreGState()
+            let hl = CGMutablePath(); hl.addArc(center: P(0.4, 0.5), radius: W * 0.23, startAngle: 2.1, endAngle: 2.85, clockwise: false)
+            cpath(c, hl, 0xFFFFFF, 3.4, alpha: 0.9)
+            line(c, [P(0.86, 0.74), P(0.95, 0.86)], 0xA8482A, 5.4); line(c, [P(0.86, 0.74), P(0.95, 0.86)], 0xFFC84A, 3)
+            line(c, [P(0.9, 0.52), P(0.99, 0.57)], 0xA8482A, 5.4); line(c, [P(0.9, 0.52), P(0.99, 0.57)], 0xFFC84A, 3)
+
+        case .hitStar:
+            let ctr = P(0.5, 0.5)
+            func burst(_ R: CGFloat, _ k: CGFloat) -> CGPath {
+                let p = CGMutablePath(); let n = 8
+                for i in 0..<(n * 2) {
+                    let a = .pi / 2 + CGFloat(i) * .pi / CGFloat(n)
+                    let rad = i % 2 == 0 ? R * (i % 4 == 0 ? 1.0 : 0.86) : R * k
+                    let pt = CGPoint(x: ctr.x + cos(a) * rad, y: ctr.y + sin(a) * rad)
+                    i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+                }
+                p.closeSubpath(); return p
+            }
+            let outer = burst(W * 0.48, 0.5), inner = burst(W * 0.4, 0.46)
+            c.addPath(outer); c.setFillColor(col(0xFF9A1F)); c.setStrokeColor(col(0xFF9A1F)); c.setLineWidth(3); c.setLineJoin(.round); c.drawPath(using: .fillStroke)
+            c.addPath(inner); c.setFillColor(col(0xFFFFFF)); c.setStrokeColor(col(0xFFFFFF)); c.setLineWidth(2); c.drawPath(using: .fillStroke)
+            clipTo(c, [inner]) { softCircle(c, ctr, W * 0.34, 0xFFE27A, 0.7) }
+
+        case .dustPuff:
+            let lobes = [ellP(CGRect(x: 0.27 * W - 0.3 * H, y: 0.36 * H - 0.3 * H, width: 0.6 * H, height: 0.6 * H)),
+                         ellP(CGRect(x: 0.5 * W - 0.38 * H, y: 0.56 * H - 0.38 * H, width: 0.76 * H, height: 0.76 * H)),
+                         ellP(CGRect(x: 0.74 * W - 0.28 * H, y: 0.34 * H - 0.28 * H, width: 0.56 * H, height: 0.56 * H)),
+                         CGPath(roundedRect: Rc(0.2, 0.07, 0.62, 0.36), cornerWidth: 0.18 * H, cornerHeight: 0.18 * H, transform: nil)]
+            merged(c, lobes, fill: 0xF6F1EA, line: 0xA89C96, w: 6)
+            clipTo(c, lobes) {
+                c.setFillColor(col(0xD6CAC2, 0.75)); c.fill(CGRect(x: 0, y: 0, width: W, height: H * 0.22))
+                softCircle(c, P(0.4, 0.66), W * 0.28, 0xFFFFFF, 0.9)
+                c.setStrokeColor(col(0xB8AAA2, 0.6)); c.setLineWidth(2.2); c.setLineCap(.round)
+                let a = CGMutablePath(); a.addArc(center: P(0.27, 0.36), radius: 0.22 * H, startAngle: 3.6, endAngle: 4.5, clockwise: false)
+                let b = CGMutablePath(); b.addArc(center: P(0.74, 0.34), radius: 0.2 * H, startAngle: 4.9, endAngle: 5.8, clockwise: false)
+                c.addPath(a); c.strokePath(); c.addPath(b); c.strokePath()
+            }
+        case .speedLines:
+            for (x0, x1, y, th) in [(0.06, 0.96, 0.82, 0.09), (0.22, 1.0, 0.5, 0.105), (0.0, 0.8, 0.18, 0.085)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                let p = CGMutablePath()
+                p.move(to: P(x0, y - 0.01))
+                p.addQuadCurve(to: P(x1 - 0.02, y + th), control: P((x0 + x1) / 2, y - 0.02 + th * 0.2))
+                p.addQuadCurve(to: P(x1 - 0.02, y - th), control: P(x1 + 0.03, y))
+                p.addQuadCurve(to: P(x0, y - 0.01), control: P((x0 + x1) / 2, y - 0.02 - th * 0.6))
+                p.closeSubpath()
+                fillStroke(c, p, fill: col(0xFFFFFF), line: col(0x6F82B0), width: 3.2)
+                c.addPath(p); c.setFillColor(col(0xFFFFFF)); c.fillPath()
+                clipTo(c, [p]) { c.setFillColor(col(0xBFD0F0, 0.7)); c.fill(CGRect(x: 0, y: (y - th - 0.02) * H, width: W, height: th * 0.9 * H)) }
+            }
+
+        case .gloveL, .gloveR:
+            c.saveGState()
+            if k == .gloveR { c.translateBy(x: W, y: 0); c.scaleBy(x: -1, y: 1) }
+            let dark: UInt32 = 0x6A0A14
+            let thumb = ellP(CGRect(x: 0.62 * W, y: 0.32 * H, width: 0.32 * W, height: 0.36 * H))
+            let fist = CGPath(roundedRect: Rc(0.12, 0.3, 0.64, 0.68), cornerWidth: 0.3 * W, cornerHeight: 0.3 * H, transform: nil)
+            let cuff = CGPath(roundedRect: Rc(0.2, 0.03, 0.56, 0.3), cornerWidth: 5, cornerHeight: 5, transform: nil)
+            fillStroke(c, cuff, fill: col(0xFFF2D8), line: col(0x8A6A4A), width: 5)
+            clipTo(c, [cuff]) {
+                c.setFillColor(col(0xE8365D)); c.fill(Rc(0, 0.12, 1, 0.07))
+                c.setFillColor(col(0xD8C4A4, 0.7)); c.fill(Rc(0, 0, 1, 0.07))
+            }
+            c.addPath(cuff); c.setStrokeColor(col(0x8A6A4A)); c.setLineWidth(3.2); c.strokePath()
+            merged(c, [thumb, fist], fill: 0xE8283A, line: dark, w: 6)
+            clipTo(c, [thumb, fist]) {
+                gradFill(c, fist, top: 0xFF6A6A, bottom: 0xC01A2C, rect: Rc(0, 0.3, 1, 0.66))
+                c.setFillColor(col(0xA01424, 0.5)); c.fill(Rc(0, 0.3, 1, 0.1))
+            }
+            let seam = CGMutablePath(); seam.move(to: P(0.7, 0.66)); seam.addCurve(to: P(0.74, 0.34), control1: P(0.6, 0.6), control2: P(0.62, 0.42))
+            cpath(c, seam, 0x8A0E1E, 3)
+            let wrap = CGMutablePath(); wrap.move(to: P(0.2, 0.34)); wrap.addQuadCurve(to: P(0.76, 0.34), control: P(0.48, 0.28))
+            cpath(c, wrap, 0x8A0E1E, 3)
+            gloss(c, Rc(0.2, 0.74, 0.22, 0.12), 0.75)
+            c.restoreGState()
+
+        case .hairBowProp:
+            let ol: UInt32 = 0xC0568A, cream: UInt32 = 0xFFF2F6, dot: UInt32 = 0xF07AA6, knot: UInt32 = 0xE0457F
+            func tail(_ sx: CGFloat) {
+                let t = CGMutablePath(); t.move(to: P(0.5 + sx * 0.03, 0.46)); t.addLine(to: P(0.5 + sx * 0.26, 0.04)); t.addLine(to: P(0.5 + sx * 0.17, 0.12)); t.addLine(to: P(0.5 + sx * 0.12, 0.0)); t.addLine(to: P(0.5 + sx * 0.04, 0.46)); t.closeSubpath()
+                let t2 = CGMutablePath(); t2.move(to: P(0.5 + sx * 0.02, 0.5)); t2.addLine(to: P(0.5 + sx * 0.24, 0.02)); t2.addLine(to: P(0.5 + sx * 0.36, 0.14)); t2.addLine(to: P(0.5 + sx * 0.12, 0.5)); t2.closeSubpath()
+                fillStroke(c, t2, fill: col(0xFFE0EA), line: col(ol), width: 4.4)
+            }
+            tail(-1); tail(1)
+            func wing(_ sx: CGFloat) {
+                let w = CGMutablePath()
+                w.move(to: P(0.5 + sx * 0.03, 0.5))
+                w.addCurve(to: P(0.5 + sx * 0.46, 0.76), control1: P(0.5 + sx * 0.16, 0.9), control2: P(0.5 + sx * 0.44, 1.0))
+                w.addCurve(to: P(0.5 + sx * 0.03, 0.5), control1: P(0.5 + sx * 0.5, 0.3), control2: P(0.5 + sx * 0.2, 0.1))
+                w.closeSubpath()
+                fillStroke(c, w, fill: col(cream), line: col(ol), width: 4.4)
+                clipTo(c, [w]) {
+                    gradFill(c, w, top: 0xFFFFFF, bottom: 0xFFD6E4, rect: Rc(0, 0.2, 1, 0.8))
+                    c.setFillColor(col(dot))
+                    for (dx, dy, r) in [(0.18, 0.64, 0.032), (0.32, 0.8, 0.028), (0.3, 0.5, 0.034), (0.4, 0.66, 0.026)] as [(CGFloat, CGFloat, CGFloat)] {
+                        c.fillEllipse(in: CGRect(x: (0.5 + sx * dx) * W - r * W, y: dy * H - r * W, width: r * 2 * W, height: r * 2 * W))
+                    }
+                    let f = CGMutablePath(); f.move(to: P(0.5 + sx * 0.06, 0.52)); f.addQuadCurve(to: P(0.5 + sx * 0.38, 0.74), control: P(0.5 + sx * 0.22, 0.52))
+                    cpath(c, f, 0xE8A8C0, 2.2, alpha: 0.8)
+                }
+                c.addPath(w); c.setStrokeColor(col(ol)); c.setLineWidth(3); c.strokePath()
+            }
+            wing(-1); wing(1)
+            let kn = Rc(0.4, 0.38, 0.2, 0.26)
+            ell(c, kn, knot, line: 0x9A2A5C, w: 3.6)
+            gloss(c, Rc(0.44, 0.54, 0.06, 0.06), 0.8)
+
+        case .heartSmall:
+            let r = Rc(0.06, 0.08, 0.88, 0.84)
+            let h = heartPath(r)
+            c.addPath(h); c.setStrokeColor(col(0xC2204A)); c.setLineWidth(3.6); c.setLineJoin(.round); c.strokePath()
+            gradFill(c, h, top: 0xFF86A4, bottom: 0xE8365D, rect: r)
+            clipTo(c, [h]) { c.setFillColor(col(0xC2204A, 0.45)); c.fill(CGRect(x: W * 0.5, y: 0, width: W * 0.5, height: H)) }
+            let hl = CGMutablePath(); hl.addArc(center: P(0.32, 0.62), radius: W * 0.17, startAngle: 2.3, endAngle: 3.3, clockwise: false)
+            cpath(c, hl, 0xFFFFFF, 3.4, alpha: 0.8)
+
+        case .shiverMarks:
+            func wavy(_ x: CGFloat, _ y0: CGFloat, _ y1: CGFloat, _ ph: CGFloat) {
+                let pts = (0...24).map { i -> CGPoint in
+                    let t = CGFloat(i) / 24
+                    return P(x + 0.022 * sin(t * 4 * .pi + ph), y0 + (y1 - y0) * t)
+                }
+                line(c, pts, 0x78AEDA, 5.6); line(c, pts, 0xDDF2FF, 3.0)
+            }
+            wavy(0.06, 0.2, 0.82, 0); wavy(0.15, 0.3, 0.72, 2.2)
+            wavy(0.94, 0.2, 0.82, 1.2); wavy(0.85, 0.3, 0.72, 3.4)
+
+        case .angerVein:
+            let cx = W / 2, cy = H / 2, d = W * 0.39, R = W * 0.27, t = W * 0.06
+            for (sx, sy) in [(1, 1), (-1, 1), (-1, -1), (1, -1)] as [(CGFloat, CGFloat)] {
+                let ctr = CGPoint(x: cx + sx * d, y: cy + sy * d)
+                let toC = atan2(-sy, -sx), half = CGFloat.pi * 0.235
+                let p = CGMutablePath()
+                p.addArc(center: ctr, radius: R + t, startAngle: toC - half, endAngle: toC + half, clockwise: false)
+                p.addArc(center: ctr, radius: R - t, startAngle: toC + half, endAngle: toC - half, clockwise: true)
+                p.closeSubpath()
+                c.addPath(p); c.setStrokeColor(col(0x7A0A14)); c.setLineWidth(W * 0.06); c.setLineJoin(.round); c.strokePath()
+                c.addPath(p); c.setFillColor(col(0xE8281E)); c.fillPath()
+                let hi = CGMutablePath(); hi.addArc(center: ctr, radius: R + t * 0.35, startAngle: toC - half * 0.8, endAngle: toC + half * 0.2, clockwise: false)
+                cpath(c, hi, 0xFF7A5A, W * 0.022)
+                c.addPath(p); c.setStrokeColor(col(0x7A0A14)); c.setLineWidth(W * 0.02); c.strokePath()
+            }
+
+        case .creamDab:
+            let layers = [ellP(Rc(0.08, 0.04, 0.84, 0.36)), ellP(Rc(0.18, 0.22, 0.64, 0.32)), ellP(Rc(0.3, 0.42, 0.4, 0.26))]
+            let tip = CGMutablePath(); tip.move(to: P(0.34, 0.58)); tip.addCurve(to: P(0.56, 0.96), control1: P(0.34, 0.8), control2: P(0.46, 0.84))
+            tip.addCurve(to: P(0.66, 0.58), control1: P(0.62, 0.84), control2: P(0.7, 0.72)); tip.closeSubpath()
+            for p in layers.reversed().map({ $0 }) + [tip] { _ = p }
+            merged(c, layers + [tip], fill: 0xFFFFFF, line: 0xA89CB8, w: 5)
+            clipTo(c, layers + [tip]) {
+                c.setStrokeColor(col(0xCFC4DC, 0.8)); c.setLineWidth(2.0); c.setLineCap(.round)
+                for p in layers.dropFirst() { let r = p.boundingBox; let a = CGMutablePath(); a.addArc(center: CGPoint(x: r.midX, y: r.midY + r.height * 0.05), radius: r.width * 0.5, startAngle: 3.7, endAngle: 5.7, clockwise: false); c.addPath(a); c.strokePath() }
+                let sw = CGMutablePath(); sw.move(to: P(0.38, 0.64)); sw.addQuadCurve(to: P(0.58, 0.78), control: P(0.46, 0.8)); sw.addQuadCurve(to: P(0.56, 0.92), control: P(0.62, 0.84))
+                c.addPath(sw); c.strokePath()
+                c.setFillColor(col(0xE6DDF0, 0.6)); c.fill(Rc(0, 0, 1, 0.1))
+            }
+            gloss(c, Rc(0.22, 0.28, 0.16, 0.07), 0.9)
         default:
             break
         }

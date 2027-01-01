@@ -3,6 +3,14 @@
 Newest first. `scripts/release.sh` publishes the section matching `MARKETING_VERSION` in `project.yml`
 as the release notes, so every release needs a `## [x.y.z]` heading here.
 
+## [0.2.0] - 2027-01-01
+
+- Two screens, two penguins: couple mode with visits, scenes, moods and a Couple page in the panel.
+- New expression-driven couple scenes with faces (brows, squeezed eyes, tears, blush).
+- Turn Screen (menu bar): rotate a display to 90, 180 or 270 degrees; the penguin from the other screen walks over and shoves it.
+- Penguins react to the agent sessions on their own screen.
+- Fixed: the Agents card could flicker by jumping between the two penguins.
+
 ## [0.1.0] - 2026-11-28
 
 First release with the built-in updater.

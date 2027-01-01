@@ -17,6 +17,9 @@ enum CoupleStepKind: Equatable, Sendable {
     case play(base: String, seconds: Double)
     /// Both walk the same way at the same speed (`distance` design pt).
     case walkTogether(distance: CGFloat)
+    /// Like `.play`, but first walks both pets to `gap` design pt between the window origins (the scene was authored for that
+    /// distance) and waits until they stand still (at most ~4 s, then plays anyway).
+    case playAt(base: String, seconds: Double, gap: CGFloat)
     /// `chaser` runs behind the other pet (~2x speed, hops) for `seconds`; the other runs away along the floor.
     case chase(chaser: CoupleRole, seconds: Double)
     /// `follower` trails `leader` at a distance for `seconds` while the leader walks on (glances back now and then).
@@ -53,7 +56,7 @@ struct CoupleEpisode: Equatable, Sendable {
 enum CoupleEpisodes {
     /// All scenes. Each group lives in its own file (one author each) and is listed here once.
     static var all: [CoupleEpisode] {
-        CoupleEpisodesStory.all + CoupleEpisodesMishaps.all + CoupleEpisodesGames.all + CoupleEpisodesBoss.all + CoupleEpisodesCosy.all
+        CoupleEpisodesStory.all + CoupleEpisodesMishaps.all + CoupleEpisodesGames.all + CoupleEpisodesBoss.all + CoupleEpisodesCosy.all + CoupleEpisodesDudu.all
     }
     static func named(_ id: String) -> CoupleEpisode? { all.first { $0.id == id } }
 }

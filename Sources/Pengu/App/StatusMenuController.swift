@@ -14,6 +14,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let updateItem = NSMenuItem()   // UPDATE
     private let releaseItem = NSMenuItem()
     private let releaseSeparator = NSMenuItem.separator()
+    private let turnItem = NSMenuItem()
 
     override init() {
         super.init()
@@ -36,7 +37,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let quit = NSMenuItem(title: "Quit Pengu", action: #selector(quit), keyEquivalent: "q")
 
         for item in [panelItem, showItem, sleepItem, agentsItem, chatItem, recapItem, updateItem, releaseItem, quit] { item.target = self }
-        menu.items = [panelItem, .separator(), showItem, sleepItem, .separator(), agentsItem, chatItem, recapItem, updateItem, releaseItem, releaseSeparator, quit]
+        menu.items = [panelItem, .separator(), showItem, sleepItem, turnItem, .separator(), agentsItem, chatItem, recapItem, updateItem, releaseItem, releaseSeparator, quit]
         menu.delegate = self
         statusItem.menu = menu
         refresh()
@@ -51,6 +52,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         sleepItem.isEnabled = pet.isVisible
         chatItem.isHidden = !ChatPrefs.chatEnabled()
         recapItem.isHidden = !RecapPrefs.enabled()
+        refreshTurnMenu()
         // SHORTCUTS: show the recorded keys on the menu items (display only; Shortcuts/ShortcutManager.swift).
         let sc = ShortcutManager.shared
         sc.decorate(panelItem, .openPanel, fallback: ","); sc.decorate(showItem, .toggleVisible); sc.decorate(chatItem, .openChat)
@@ -59,6 +61,35 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let waiting = !store.pendingPermissions.isEmpty || !store.pendingQuestions.isEmpty
         releaseItem.isHidden = !waiting
         releaseSeparator.isHidden = !waiting
+    }
+
+    /// "Turn Screen": one submenu per display that macOS can rotate.
+    private func refreshTurnMenu() {
+        turnItem.title = "Turn Screen"
+        let sub = NSMenu()
+        let names = [0: "Normal", 90: "90°", 180: "Upside down (180°)", 270: "270°"]
+        for screen in NSScreen.screens {
+            guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
+                  ScreenRotator.canRotate(id) else { continue }
+            let angles = NSMenu()
+            for degrees in ScreenRotator.angles {
+                let item = NSMenuItem(title: names[degrees] ?? "\(degrees)°", action: #selector(turnScreen(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = [Int(id), degrees]
+                item.state = ScreenRotator.angle(id) == degrees ? .on : .off
+                angles.addItem(item)
+            }
+            let parent = NSMenuItem(title: screen.localizedName, action: nil, keyEquivalent: "")
+            parent.submenu = angles
+            sub.addItem(parent)
+        }
+        turnItem.submenu = sub
+        turnItem.isHidden = sub.items.isEmpty
+    }
+
+    @objc private func turnScreen(_ sender: NSMenuItem) {
+        guard let v = sender.representedObject as? [Int], v.count == 2 else { return }
+        CoupleDirector.shared.turnScreen(CGDirectDisplayID(v[0]), to: v[1])
     }
 
     @objc private func openPanel() { PanelWindowController.shared.show() }

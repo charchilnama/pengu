@@ -53,8 +53,10 @@ final class CoupleStage: ObservableObject {
 
     private func run(_ ep: CoupleEpisode) async {
         let exists: (String) -> Bool = { ReactionCatalog.named($0) != nil }
-        for step in ep.steps {
+        for raw in ep.steps {
             if Task.isCancelled { return }
+            var step = raw
+            if case .playAt(let b, let s, _) = raw { step = .play(base: b, seconds: s) }
             switch step {
             case .play(let base, let seconds):
                 caption = "\(ep.title): \(base)"
@@ -72,6 +74,7 @@ final class CoupleStage: ObservableObject {
                 him.sitting = true; her.sitting = true
                 await nap(seconds)
                 him.sitting = false; her.sitting = false
+            case .playAt: break
             case .walkTogether, .chase, .follow, .leaveAlone, .regroup:
                 caption = "\(ep.title): walks on the desktop only"
                 await nap(0.4)

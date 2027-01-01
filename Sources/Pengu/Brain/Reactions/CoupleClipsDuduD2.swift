@@ -1,224 +1,205 @@
 import Foundation
 import simd
 
-// Batch D, scenes 3 and 4 (see CoupleClipsDuduD.swift for the toolkit `DD`).
+// Batch D, scenes D15 and D16 (see CoupleClipsDuduD.swift for the helpers `DD`).
 
-// MARK: - 3. fist bump heart
+// MARK: - D15 fist bump
 
-/// A high-five that goes wrong, wrong, then perfect: two misses, a wind-up, a slap with a spark that turns into holding
-/// flippers with a heart, then she does a victory spin.
+/// Fist bump that goes wrong twice: she swings and he yanks his flipper away (speed lines), she swings again, he ducks and she
+/// stumbles past him. A deadpan stare, then a perfect bump (hit-stop, hit star), flippers stay locked, and both strike a
+/// cool pose (chin up, half lids, brows down). No spin.
 enum DDFistBumpHeart: CosyDuo {
     static let base = "dudu-fist-bump-heart"
-    static let title = "Dudu: fist bump heart"
-    static let duration = 6.2
+    static let title = "Dudu: fist bump"
+    static let hits: [(at: Double, stop: Double)] = [(2.05, 0.08)]
+    static let duration = 3.2 + BeatKit.totalStop(hits)
+
+    /// Turn almost to profile and punch forward with the camera-side arm (R): in profile the partner-side arm L is hidden, so the
+    /// visible fist is flipperRaiseR swung forward (negative swing), seen in the gap between the bodies.
+    static func reach(_ p: inout ReactionPose, _ a: Double, x: Double) {
+        p.flipperRaiseR += 0.7 * a; p.flipperSwingR -= 1.3 * a
+        p.rootX += x * a; p.rootYaw += 0.85 * a; p.rootRoll -= 0.04 * a; p.headYaw -= 0.1 * a; p.gazeX += 0.3 * a
+        p.bodyLean += 0.05 * a
+    }
 
     static func pose(him: Bool, t: Double) -> ReactionPose {
+        let u = BeatKit.hitStop(t, hits: hits)
         var p = ReactionPose()
         var s: [ReactionSprite] = []
-        let a = DD.on(t, duration, 0.3)
-        DD.face(&p, a * 0.8, yaw: 0.35)
-        let sgn = him ? 1.0 : -1.0
+        DD.turn(&p, DD.env(u, 0.0, 0.25, 2.9, 3.2) * 0.5, yaw: 0.3)
+        // ready: both set a flipper out, determined brows
+        let ready = DD.env(u, 0.05, 0.25, 0.45, 0.6)
+        p.flipperRaiseR += 0.5 * ready; p.flipperSwingR -= 0.4 * ready; DD.angry(&p, ready, 0.5)
 
-        // attempt 1 (peak 0.9): he is high and early, she is low; they whiff and spin a bit
-        // attempt 2 (peak 2.3): she is early and stumbles, he is late
-        func swing(_ c: Double, up: Double, down: Double, reach: Double, lift: Double, step: Double) {
-            let wind = Ease.bump(t, c - 0.45, c - 0.2, c - 0.15, c - 0.02)
-            let hit = DD.hit(t, c, up: 0.1, down: down)
-            p.flipperRaiseL += lift * hit - 0.5 * wind
-            p.flipperSwingL += reach * hit - 0.7 * wind
-            p.bodyLean -= 0.08 * wind
-            p.rootX += step * hit - 0.04 * wind
-            p.squash -= 0.05 * wind
-        }
-        // first miss
-        swing(0.95, up: 0.1, down: 0.35, reach: 0.9, lift: him ? 1.9 : 0.25, step: him ? 0.05 : 0.03)
-        let m1 = DD.hit(t, 1.1, up: 0.1, down: 0.5)
-        let r1 = DD.ring(t, 1.05, hz: 2.0, damp: 3.5)
-        p.rootYaw += sgn * -0.5 * m1 * (him ? 1 : 0.6)
-        p.rootRoll += (him ? -0.12 : 0.08) * m1 + 0.04 * r1
-        p.headRoll += 0.2 * sgn * r1
-        p.eyeOpen += 0.15 * m1
-        // second miss (she goes first and stumbles forward)
-        swing(2.4, up: 0.1, down: 0.35, reach: 0.9, lift: him ? 0.3 : 1.7, step: him ? 0.03 : 0.08)
-        let m2 = DD.hit(t, 2.55, up: 0.1, down: 0.5)
-        let r2 = DD.ring(t, 2.5, hz: 2.2, damp: 3.5)
-        p.rootRoll += (him ? 0.05 : -0.15) * m2 + 0.05 * r2
-        p.bodyLean += (him ? 0.02 : 0.12) * m2
-        p.rootY += (him ? 0 : 0.05) * m2 * abs(sin(2 * DD.pi * 3 * t))
-        p.headPitch += 0.15 * m2
-        // deadpan beat after the misses (3.0 - 3.45): droopy flippers, side-eye
-        let stare = Ease.bump(t, 2.9, 3.05, 3.45, 3.6)
-        p.eyeOpen -= 0.25 * stare; p.headYaw += 0.1 * stare
-        p.flipperRaiseL -= 0.2 * stare; p.flipperRaiseR -= 0.2 * stare
-        p.squash -= 0.03 * stare
-        // the real one: big wind-up 3.5-3.9 (arm back), slap at 4.0
-        let wind = Ease.bump(t, 3.5, 3.85, 3.9, 4.0)
-        p.flipperRaiseL += 0.5 * wind; p.flipperSwingL -= 1.0 * wind
-        p.bodyLean -= 0.12 * wind; p.squash -= 0.12 * wind; p.rootX -= 0.05 * wind
-        let slam = DD.hit(t, 4.05, up: 0.1, down: 0.25)
-        let lock = Ease.bump(t, 4.0, 4.1, 5.0, 5.4)
-        p.flipperRaiseL += 1.15 * (lock * 0.85 + slam * 0.15)
-        p.flipperSwingL += 1.0 * lock
-        p.rootX += 0.12 * lock + 0.05 * slam
-        p.rootRoll -= 0.07 * lock + 0.04 * DD.ring(t, 4.05, hz: 2.5, damp: 4)
-        p.squash -= 0.1 * slam
-        p.bodyLean += 0.05 * lock
-        p.happyEyes = max(p.happyEyes, Ease.bump(t, 4.1, 4.3, 5.2, 5.6))
-        p.headRoll -= 0.2 * Ease.bump(t, 4.15, 4.45, 5.1, 5.5)
-        p.rootY += 0.05 * DD.hit(t, 4.2, up: 0.1, down: 0.3)
-
-        // her victory spin 5.0-5.9: little crouch, pop with a full turn, arms up
         if !him {
-            let crouch = Ease.bump(t, 4.85, 5.05, 5.1, 5.18)
-            p.squash -= 0.12 * crouch; p.flipperRaiseR -= 0.2 * crouch
-            let spin = Ease.smooth(t, 5.12, 5.85)
-            p.rootYaw += (t < 5.85 ? 2 * DD.pi * spin : 0) * sgn * 0
-            p.rootYaw += t < 5.85 ? 2 * DD.pi * spin : 0
-            let air = DD.hit(t, 5.4, up: 0.28, down: 0.3)
-            p.rootY += 0.14 * air; p.squash += 0.14 * air
-            let arms = Ease.bump(t, 5.1, 5.3, 5.8, 6.1)
-            p.flipperRaiseL += 1.0 * arms; p.flipperRaiseR += 1.7 * arms
-            p.happyEyes = max(p.happyEyes, arms)
-            p.beakOpen += 0.1 * arms
-            DD.burst(&s, .sparkle, t: t, t0: 5.5, life: 0.8, n: 6, x: 0.0, y: 1.9, radius: 0.55, size: 0.2, seed: 91)
+            // HER swings (miss 1 at 0.55, miss 2 at 1.3): wind-up, big forward jab into nothing
+            for (c, big) in [(0.55, 0.0), (1.3, 1.0)] {
+                let pull = max(0, -BeatKit.anticipate(u, at: c, pull: 0.14 + 0.04 * big, snap: 0.05))
+                let jb = DD.env(u, c - 0.05, c, c + 0.08, c + 0.28)
+                p.flipperRaiseR += 0.5 * pull; p.flipperSwingR += 0.9 * pull; p.rootYaw += 0.4 * pull; p.rootX -= 0.08 * pull; p.squash -= 0.08 * pull
+                reach(&p, jb * (0.85 + 0.15 * big), x: 0.16 + 0.1 * big)
+            }
+            DD.angry(&p, DD.env(u, 0.4, 0.5, 0.65, 0.85), 0.7)
+            p.inFront = DD.env(u, 0.35, 0.5, 1.0, 1.1) > 0.5 || DD.env(u, 1.15, 1.25, 1.8, 1.9) > 0.5 ? true : nil
+            // stumble forward after miss 2 (carried by the swing), recovers by 1.9
+            let stm = DD.env(u, 1.38, 1.52, 1.62, 1.95)
+            p.rootX += 0.22 * stm; p.bodyLean += 0.14 * stm; p.rootRoll -= 0.2 * stm
+            p.feetLiftL += 0.07 * stm * max(0, sin(2 * DD.pi * 5 * u)); p.feetLiftR += 0.07 * stm * max(0, -sin(2 * DD.pi * 5 * u))
+            DD.shock(&p, stm); p.headPitch += 0.15 * stm
+            p.rootYaw += 0.4 * BeatKit.wobble(u, at: 1.4, hz: 2.5, damp: 4)
+            // embarrassed after miss 1 (reacts to his yank at 0.65)
+            let emb = DD.env(u, 0.7, 0.78, 0.95, 1.1)
+            p.eyeOpen *= 1 - 0.3 * emb; p.headRoll += 0.15 * emb; p.squash -= 0.05 * emb
+            if u > 0.55, u < 0.95 {
+                let k = (u - 0.55) / 0.4
+                s.append(DD.spr(.speedLines, x: 0.5, y: 1.2, size: 0.55 * (0.8 + 0.3 * k), alpha: 1 - DD.ramp(k, 0.3, 1), rot: 0.3))
+            }
         } else {
-            // he wobbles in awe and claps a bit
-            let awe = Ease.bump(t, 5.2, 5.4, 5.9, 6.1)
-            p.eyeOpen += 0.1 * awe; p.headRoll += 0.15 * awe * sin(2 * DD.pi * 1.5 * t)
-            p.flipperRaiseR += 0.7 * awe * (0.5 + 0.5 * sin(2 * DD.pi * 4 * t))
-            p.rootY += 0.03 * awe * abs(sin(2 * DD.pi * 2 * t))
-            p.happyEyes = max(p.happyEyes, awe)
+            // HIM: yanks the flipper back at 0.65 (0.1 late), ducks at 1.4, then both lock at 2.05
+            let yank = DD.env(u, 0.6, 0.66, 0.85, 1.05)
+            p.rootX -= 0.16 * yank; p.rootRoll += 0.18 * yank; p.flipperRaiseR -= 0.2 * yank; p.flipperSwingR += 1.0 * yank
+            p.squash -= 0.06 * yank; DD.shock(&p, yank); p.rootYaw -= 0.2 * yank
+            let smug = DD.env(u, 0.85, 0.95, 1.2, 1.35)
+            DD.tongue(&p, smug); p.happyEyes = max(p.happyEyes, 0.5 * smug)
+            let duck = DD.env(u, 1.25, 1.4, 1.6, 1.85)
+            p.squash -= 0.28 * duck; p.rootY -= 0.05 * duck; p.headPitch += 0.3 * duck; p.rootYaw -= 0.3 * duck
+            DD.squeeze(&p, duck * 0.7)
+            let ps = BeatKit.wobble(u, at: 1.62, hz: 3, damp: 6)
+            p.headRoll += 0.15 * ps
+            let gape = DD.env(u, 1.72, 1.8, 1.95, 2.05)
+            p.eyeOpen *= 1 - 0.3 * gape; p.browLift -= 0.5 * gape
+            if u > 1.42, u < 1.8 {
+                let k = (u - 1.42) / 0.38
+                s.append(DD.spr(.speedLines, x: 0.35, y: 1.0, size: 0.55, alpha: 1 - DD.ramp(k, 0.3, 1), rot: 0.0))
+            }
+            p.inFront = DD.env(u, 1.95, 2.03, 2.8, 2.9) > 0.5 ? true : nil
         }
-
-        // sprites
-        let hx = DD.mid + 0.0
+        // stare-down, then both wind up together
+        let stare = DD.env(u, 1.65, 1.78, 1.95, 2.0)
+        DD.angry(&p, stare, 0.9); p.lidDroop = max(p.lidDroop, 0.5 * stare)
+        let pull = max(0, -BeatKit.anticipate(u, at: 2.05, pull: 0.2, snap: 0.07))
+        p.flipperRaiseR += 0.5 * pull; p.flipperSwingR += 1.0 * pull; p.rootYaw += 0.4 * pull; p.rootX -= 0.1 * pull; p.squash -= 0.1 * pull
+        p.bodyLean -= 0.08 * pull; DD.angry(&p, pull, 1.0)
+        // the bump: both flippers meet (contact held 2.05 .. 2.55)
+        let bump = DD.env(u, 2.0, 2.05, 2.5, 2.65)
+        reach(&p, bump, x: 0.2)
+        let ring = BeatKit.wobble(u, at: 2.05, hz: 3, damp: 6)
+        p.rootRoll += 0.05 * ring; p.squash += 0.06 * ring
+        DD.angry(&p, DD.env(u, 2.05, 2.12, 2.6, 2.8), 0.7)
+        p.rootY += 0.04 * DD.jab(u, 2.2, up: 0.1, down: 0.2)
         if him {
-            DD.pop(&s, .sweatDrop, t: t, t0: 1.15, t1: 1.9, x: -0.25, y: 2.05, size: 0.3, rise: -0.1)
-            DD.pop(&s, .question, t: t, t0: 2.65, t1: 3.4, x: -0.1, y: 2.15, size: 0.32, rise: 0.08)
-        } else {
-            DD.pop(&s, .exclamation, t: t, t0: 2.5, t1: 3.0, x: 0.0, y: 2.1, size: 0.32, rise: 0.05)
-            DD.pop(&s, .sweatDrop, t: t, t0: 2.8, t1: 3.5, x: 0.25, y: 2.0, size: 0.28, rise: -0.1)
-        }
-        // whiff swish at each miss (swing arc between them)
-        for c in [0.95, 2.4] {
-            let u = (t - c) / 0.35
-            if u > 0, u < 1 {
-                s.append(DD.spr(.swingArc, x: DD.mid - 0.2, y: 1.0 + 0.3 * (c < 2 ? 1 : -0.4), size: 0.5, alpha: 0.5 * (1 - u), rot: him ? 0.3 : -0.3))
+            let sp = (u - 2.05) / 0.45
+            if sp > 0, sp < 1 {
+                s.append(DD.spr(.hitStar, x: DD.mid, y: 1.15, size: 0.6 * BeatKit.overshoot(u, 2.05, 2.16, c: 2) * (1 - 0.2 * sp),
+                                alpha: 1 - DD.ramp(sp, 0.5, 1)))
             }
         }
-        // the spark
-        let sp = (t - 4.05) / 0.5
-        if sp > 0, sp < 1 {
-            s.append(DD.spr(.impact, x: hx, y: 1.15, size: 0.9 * DD.back(t, 4.05, 4.2, over: 2) * (1 - 0.4 * sp), alpha: 1 - Ease.smooth(sp, 0.4, 1), rot: 0.2))
-        }
-        DD.burst(&s, .star, t: t, t0: 4.05, life: 0.7, n: 7, x: hx, y: 1.2, radius: 0.7, size: 0.22, seed: 17, tint: SIMD3(1, 0.95, 0.5))
-        DD.pop(&s, .heart, t: t, t0: 4.35, t1: 5.5, x: hx, y: 2.7, size: 0.7, rise: 0.15)
-        CosyKit.rise(&s, .heart, t: t, t0: 4.6, t1: 5.5, n: 4, life: 1.0, x: hx, spread: 0.4, y0: 1.7, dy: 0.6, size: 0.18, seed: 51)
+        // cool pose after the release: chin up, chest out, half lids, one flipper held down and back, hold, back to neutral
+        let cool = DD.ramp(u, 2.5, 2.75) * (1 - DD.ramp(u, 3.0, 3.2))
+        p.headPitch -= 0.22 * cool; p.bodyLean -= 0.1 * cool; p.lidDroop = max(p.lidDroop, 0.55 * cool)
+        p.rootRoll += 0.07 * cool; p.rootYaw += 0.15 * cool
+        DD.angry(&p, cool, 0.4)
+        p.flipperRaiseL -= 0.2 * cool; p.flipperRaiseR += 0.35 * cool
         p.sprites = s
         return p
     }
 }
 
-// MARK: - 4. shy wiggle
+// MARK: - D16 shy wiggle
 
-/// He does a silly butt-wiggle to cheer her up. She is unimpressed (flippers down, head tilt), cracks, giggles, joins in
-/// with a bigger wiggle, and the two end in a synchronized heart pose.
+/// He does a silly wiggle dance to cheer her up. She is deadpan (half lids, flippers down, head tilt, foot tap), cracks with a
+/// pfft (hit-stop), he freezes blushing and hides his face behind a flipper, she joins in bigger with the mirror wiggle, he
+/// joins in shyly, both wiggle in sync once and stop on a beat.
 enum DDShyWiggle: CosyDuo {
     static let base = "dudu-shy-wiggle"
     static let title = "Dudu: shy wiggle"
-    static let duration = 6.4
+    static let hits: [(at: Double, stop: Double)] = [(1.6, 0.08)]
+    static let duration = 3.4 + BeatKit.totalStop(hits)
 
-    /// Butt wiggle: body bent forward, rolling side to side with the head counter-swinging and feet stepping.
+    /// Whole-body shimmy at `hz`, strength `w` 0...1.
     static func wiggle(_ p: inout ReactionPose, _ w: Double, _ t: Double, mag: Double, hz: Double, ph0: Double = 0) {
         guard w > 0.001 else { return }
         let x = 2 * DD.pi * hz * t + ph0
-        p.rootRoll += 0.16 * mag * w * sin(x)
-        p.rootX += 0.06 * mag * w * sin(x - 0.5)                  // hips swing a hair behind the roll
-        p.bodyLean += 0.2 * w
-        p.headRoll -= 0.22 * mag * w * sin(x - 0.6)               // head counter-swings
-        p.headPitch -= 0.1 * w
+        p.rootRoll += 0.17 * mag * w * sin(x)
+        p.rootX += 0.06 * mag * w * sin(x - 0.5)
+        p.bodyLean += 0.14 * w
+        p.headRoll -= 0.22 * mag * w * sin(x - 0.6)
         p.rootY += 0.025 * mag * w * abs(sin(x))
-        p.squash += 0.04 * mag * w * sin(2 * x)
-        p.flipperRaiseL += 0.8 * w + 0.35 * mag * w * sin(x - 1.0)
-        p.flipperRaiseR += 0.8 * w - 0.35 * mag * w * sin(x - 1.0)
+        p.squash += 0.05 * mag * w * sin(2 * x)
+        p.flipperRaiseL += 0.8 * w + 0.4 * mag * w * sin(x - 1.0)
+        p.flipperRaiseR += 0.8 * w - 0.4 * mag * w * sin(x - 1.0)
         p.feetLiftL += 0.04 * w * max(0, sin(x)); p.feetLiftR += 0.04 * w * max(0, -sin(x))
         p.happyEyes = max(p.happyEyes, 0.7 * w)
     }
 
     static func pose(him: Bool, t: Double) -> ReactionPose {
+        let u = BeatKit.hitStop(t, hits: hits)
         var p = ReactionPose()
         var s: [ReactionSprite] = []
-        let a = DD.on(t, duration, 0.3)
-        DD.face(&p, a * 0.6, yaw: 0.25)
-        let hz = 2.6
+        let hz = 2.7
+        // end: sync wiggle 2.35 .. 2.95, stop on a beat at 3.0 (settle), release to neutral by 3.4
+        let sync = DD.env(u, 2.4, 2.55, 2.95, 3.0)
+        let fin = DD.ramp(u, 2.98, 3.08) * (1 - DD.ramp(u, 3.2, 3.4))
+        let fring = BeatKit.wobble(u, at: 3.0, hz: 3, damp: 6) * (1 - DD.ramp(u, 3.2, 3.4))
 
         if him {
-            // 0.2 - 0.7 anticipation (hip cock back), 0.7 - 2.6 wiggle for her, a loud "pfft" at 2.5 startles him,
-            // 2.7 - 3.6 hyped-up double time, 3.9 - 4.6 synchronized wiggle, finish with heart pose
-            let ant = Ease.bump(t, 0.15, 0.55, 0.6, 0.75)
-            p.squash -= 0.1 * ant; p.bodyLean -= 0.1 * ant; p.flipperRaiseL += 0.5 * ant; p.flipperRaiseR += 0.5 * ant
-            p.headRoll += 0.15 * ant
-            let w1 = Ease.bump(t, 0.7, 0.9, 2.5, 2.75)
-            wiggle(&p, w1, t, mag: 1.0, hz: hz)
-            // checks on her: head pops up between wiggles, hopeful eyes
-            let peek = DD.hit(t, 1.7, up: 0.1, down: 0.2)
-            p.headPitch += 0.2 * peek; p.headYaw += 0.3 * peek; p.eyeOpen += 0.12 * peek
-            // startled pop at her giggle
-            let sur = DD.hit(t, 2.75, up: 0.06, down: 0.3)
-            p.rootY += 0.08 * sur; p.squash += 0.12 * sur; p.eyeOpen += 0.2 * sur
-            // hyped wiggle
-            let w2 = Ease.bump(t, 3.0, 3.2, 4.4, 4.7)
-            wiggle(&p, w2, t, mag: 1.35, hz: hz * 1.15)
+            let ant = DD.env(u, 0.0, 0.25, 0.3, 0.42)
+            p.squash -= 0.12 * ant; p.bodyLean -= 0.08 * ant; p.flipperRaiseL += 0.5 * ant; p.flipperRaiseR += 0.5 * ant
+            DD.angry(&p, ant, 0.6)
+            let w1 = DD.env(u, 0.35, 0.5, 1.55, 1.7)
+            wiggle(&p, w1, u, mag: 1.0, hz: hz)
+            DD.tongue(&p, w1 * 0.8)
+            p.rootYaw += 0.4 * w1
+            let peek = DD.jab(u, 1.1, up: 0.1, down: 0.25)
+            p.headYaw += 0.3 * peek; p.browLift += 0.5 * peek
+            // freezes at her pfft (reacts 0.1 late), blush, hides behind the flipper
+            let fr = DD.env(u, 1.7, 1.78, 2.35, 2.6)
+            p.eyeOpen *= 1 + 0.15 * DD.jab(u, 1.74, up: 0.04, down: 0.15)
+            p.rootY += 0.07 * DD.jab(u, 1.76, up: 0.04, down: 0.2); p.squash += 0.1 * DD.jab(u, 1.76, up: 0.04, down: 0.2)
+            p.blush = max(p.blush, fr)
+            p.flipperRaiseL += 0.35 * fr; p.flipperRaiseR += 0.35 * fr; p.flipperSwingL -= 1.0 * fr; p.flipperSwingR -= 1.0 * fr   // hands clasped in front
+            p.headPitch += 0.3 * fr; p.rootRoll += 0.08 * fr; p.rootYaw -= 0.9 * fr; p.squash -= 0.08 * fr
+            p.lidDroop = max(p.lidDroop, 0.4 * fr); p.gazeX += 0.6 * fr; p.browLift += 0.5 * fr
+            p.lineEyes = max(p.lineEyes, 0.0)
+            // peeks over the flipper, then joins in shyly (smaller), sync wiggle
+            let pk = DD.jab(u, 2.2, up: 0.1, down: 0.15)
+            p.headPitch -= 0.2 * pk; p.gazeX += 0.5 * pk; p.eyeOpen *= 1 + 0.1 * pk
+            wiggle(&p, sync, u, mag: 1.15, hz: hz * 1.1, ph0: 0.3)
+            p.blush = max(p.blush, 0.7 * sync)
+            p.rootYaw += 0.4 * sync
+            p.inFront = DD.env(u, 0.1, 0.2, 0.95, 1.05) > 0.5 || DD.env(u, 2.5, 2.6, 3.4, 3.5) > 0.5 ? true : nil
         } else {
-            // HER: arms crossed look (flippers hugged to the body), tilt away, half lidded
-            let cross = Ease.bump(t, 0.2, 0.7, 2.2, 2.55)
-            p.flipperRaiseL -= 0.7 * cross; p.flipperRaiseR -= 0.7 * cross
-            p.flipperSwingL += 0.9 * cross; p.flipperSwingR += 0.9 * cross
-            p.headRoll += 0.3 * cross; p.headYaw -= 0.35 * cross; p.gazeX -= 0.6 * cross
-            p.eyeOpen -= 0.45 * cross; p.bodyLean -= 0.03 * cross
-            p.rootRoll += 0.03 * cross
-            // slow disapproving breath and a tiny sniff of resistance at 1.6
-            let sniff = DD.hit(t, 1.5, up: 0.08, down: 0.4)
-            p.squash += 0.04 * sniff; p.headPitch += 0.1 * sniff
-            // resistance cracks: the corner twitches (1.9 - 2.3) then she bursts at 2.5
-            let twitch = Ease.bump(t, 1.9, 2.0, 2.4, 2.5)
-            p.beakOpen += 0.05 * twitch * (0.5 + 0.5 * sin(2 * DD.pi * 7 * t))
-            p.rootX += 0.01 * twitch * sin(2 * DD.pi * 9 * t)
-            let burst = DD.hit(t, 2.55, up: 0.06, down: 0.35)
-            p.rootY += 0.07 * burst; p.squash += 0.1 * burst
-            let gig = Ease.bump(t, 2.5, 2.6, 3.4, 3.7)
-            DD.giggle(&p, gig, t, rate: 7, mag: 1.4)
-            p.flipperRaiseL += 0.5 * gig; p.flipperRaiseR += 0.5 * gig
-            p.headYaw += 0.35 * Ease.smooth(t, 2.5, 3.0) * (1 - Ease.smooth(t, 3.7, 4.0)) // turns back to him
-            // joins in with a bigger, bouncier wiggle
-            let w2 = Ease.bump(t, 3.3, 3.55, 4.4, 4.7)
-            wiggle(&p, w2, t, mag: 1.6, hz: hz * 1.15, ph0: 0.8)
-            p.rootY += 0.04 * w2 * abs(sin(2 * DD.pi * hz * 1.15 * t / 2))
+            let cross = DD.env(u, 0.1, 0.4, 1.4, 1.62)
+            p.flipperRaiseL -= 0.6 * cross; p.flipperRaiseR -= 0.6 * cross
+            p.flipperSwingL -= 0.9 * cross; p.flipperSwingR -= 0.9 * cross      // crossed in front
+            p.headRoll += 0.3 * cross; p.headYaw -= 0.1 * cross
+            p.lineEyes = max(p.lineEyes, 0.7 * cross); p.lidDroop = max(p.lidDroop, 0.5 * cross)
+            p.rootRoll += 0.03 * cross; p.rootYaw += 0.3 * cross
+            p.feetLiftL += 0.045 * cross * max(0, sin(2 * DD.pi * 2.0 * u))         // foot tap
+            // mouth twitch building up to the crack
+            let tw = DD.env(u, 1.15, 1.25, 1.55, 1.6)
+            p.beakOpen += 0.06 * tw * (0.5 + 0.5 * sin(2 * DD.pi * 9 * u))
+            p.rootY += 0.012 * tw * sin(2 * DD.pi * 11 * u)
+            // pfft at 1.6 (hit-stop), giggle, joins in bigger
+            let burst = DD.jab(u, 1.6, up: 0.05, down: 0.25)
+            p.rootY += 0.09 * burst; p.squash += 0.12 * burst; p.headPitch += 0.1 * burst
+            let gig = DD.env(u, 1.6, 1.68, 2.15, 2.4)
+            DD.giggle(&p, gig, u, rate: 7.5, mag: 1.4); DD.squeeze(&p, gig); DD.tongue(&p, gig * 0.5)
+            p.flipperRaiseL += 0.7 * gig; p.flipperRaiseR += 0.7 * gig
+            p.rootYaw += 0.45 * gig
+            p.blush = max(p.blush, 0.5 * gig)
+            wiggle(&p, DD.env(u, 2.1, 2.3, 2.95, 3.0), u, mag: 1.55, hz: hz * 1.1, ph0: 0.3)
+            p.rootYaw += 0.5 * DD.env(u, 2.1, 2.3, 2.95, 3.1)
+            p.inFront = DD.env(u, 1.05, 1.15, 2.4, 2.5) > 0.5 ? true : nil
         }
-        // final synchronized pose 4.7 - 5.9: heads together, inner flipper up, happy
-        let fin = Ease.bump(t, 4.55, 4.95, 5.6, 6.1)
-        let fring = DD.ring(t, 4.8, hz: 2.3, damp: 4)
-        CosyKit.lean(&p, fin, roll: 0.08, shift: 0.07)
-        p.rootX += 0.04 * fring
-        p.headRoll -= 0.2 * fin + 0.08 * fring
+        // sync stop: both lean toward each other and strike a happy pose with a tiny bounce
+        CosyKit.lean(&p, fin, roll: 0.09, shift: 0.14)
+        p.rootRoll -= 0.05 * fring; p.rootX += 0.03 * fring; p.headRoll -= 0.2 * fin
         p.flipperRaiseL += 1.7 * fin
         p.happyEyes = max(p.happyEyes, fin)
-        p.squash += 0.04 * DD.hit(t, 4.85, up: 0.1, down: 0.2)
-        p.rootY += 0.05 * DD.hit(t, 4.85, up: 0.15, down: 0.25)
-
-        // sprites
-        if him {
-            CosyKit.rise(&s, .note, t: t, t0: 0.9, t1: 2.4, n: 4, life: 1.0, x: 0.0, spread: 0.35, y0: 1.9, dy: 0.6, size: 0.24, seed: 61)
-            CosyKit.rise(&s, .sparkle, t: t, t0: 3.1, t1: 4.2, n: 5, life: 0.7, x: 0.0, spread: 0.4, y0: 1.2, dy: 0.5, size: 0.2, seed: 62)
-        } else {
-            DD.pop(&s, .ellipsis, t: t, t0: 0.9, t1: 2.2, x: 0.05, y: 2.05, size: 0.4, rise: 0.0)
-            DD.pop(&s, .sweatDrop, t: t, t0: 1.4, t1: 2.2, x: 0.3, y: 1.9, size: 0.2, rise: -0.1)
-            CosyKit.rise(&s, .note, t: t, t0: 2.6, t1: 3.4, n: 4, life: 0.9, x: 0.0, spread: 0.35, y0: 1.9, dy: 0.6, size: 0.24, seed: 63)
-            CosyKit.rise(&s, .sparkle, t: t, t0: 3.5, t1: 4.2, n: 4, life: 0.7, x: 0.0, spread: 0.4, y0: 1.2, dy: 0.5, size: 0.2, seed: 64)
-        }
-        DD.pop(&s, .heart, t: t, t0: 4.85, t1: 6.2, x: DD.mid, y: 2.7, size: 0.75, rise: 0.12)
-        CosyKit.rise(&s, .heart, t: t, t0: 5.0, t1: 5.7, n: 5, life: 1.0, x: DD.mid, spread: 0.45, y0: 2.2, dy: 0.7, size: 0.2, seed: 65)
-        DD.burst(&s, .sparkle, t: t, t0: 4.9, life: 0.8, n: 7, x: DD.mid, y: 2.7, radius: 0.8, size: 0.22, seed: 66)
+        p.rootYaw += 0.4 * fin
+        p.blush = max(p.blush, 0.6 * fin)
+        p.squash += 0.05 * DD.jab(u, 3.0, up: 0.05, down: 0.2)
         p.sprites = s
         return p
     }

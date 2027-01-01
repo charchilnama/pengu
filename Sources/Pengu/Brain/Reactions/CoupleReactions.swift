@@ -16,6 +16,7 @@ enum Mirrored<R: PetReaction>: PetReaction {
         p.rootX = -p.rootX; p.rootRoll = -p.rootRoll; p.rootYaw = -p.rootYaw
         swap(&p.flipperRaiseL, &p.flipperRaiseR); swap(&p.flipperSwingL, &p.flipperSwingR)
         swap(&p.feetRotL, &p.feetRotR); swap(&p.feetLiftL, &p.feetLiftR)
+        swap(&p.browL, &p.browR)
         for i in p.sprites.indices {
             p.sprites[i].x = -p.sprites[i].x
             p.sprites[i].rotation = -p.sprites[i].rotation
@@ -33,7 +34,10 @@ enum CoupleClips {
         CoupleHoldReaction.self, Mirrored<CoupleHoldReaction>.self,
         CoupleWaveReaction.self, Mirrored<CoupleWaveReaction>.self,
     ] + CoupleClipsStory.all + CoupleClipsMishaps.all + CoupleClipsGames.all + CoupleClipsBoss.all + CoupleClipsCosy.all
-        + CoupleClipsDuduA.all + CoupleClipsDuduB.all + CoupleClipsDuduC.all + CoupleClipsDuduD.all
+        + CoupleClipsDuduA.all + CoupleClipsDuduB.all + CoupleClipsDuduC.all + CoupleClipsDuduD.all + CoupleClipsDuduE.all
+        + FaceLabClips.all + ContactLabClips.all
+        + [ScreenTurnPushReaction.self, Mirrored<ScreenTurnPushReaction>.self,
+           ScreenTurnWatchReaction.self, Mirrored<ScreenTurnWatchReaction>.self]
 }
 
 private func miniHeart(_ x: Double, _ y: Double, _ size: Double, _ alpha: Double, rot: Double = 0) -> ReactionSprite {

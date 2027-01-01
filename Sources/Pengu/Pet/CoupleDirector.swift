@@ -15,6 +15,8 @@ final class CoupleDirector {
         case toEdge, crossing, approach
         /// Side by side on the host's screen: the step queue runs.
         case running
+        /// Screen turn: walking to the far wall, then shoving it.
+        case toWall, turning
         case backToEdge, crossingHome
         case recover
     }
@@ -30,6 +32,7 @@ final class CoupleDirector {
         var mover: CoupleRole?
         var lastTarget = 0.0
         var lastIssue = 0.0
+        var playing = false
     }
 
     private struct Plan {
@@ -38,6 +41,8 @@ final class CoupleDirector {
         var comfort = false
         var brief = false
         var visitor: CoupleRole?
+        /// Rotate the host's screen to this angle instead of playing scenes.
+        var turn: (display: CGDirectDisplayID, degrees: Int)?
     }
 
     private weak var primary: PetController?
@@ -153,6 +158,33 @@ final class CoupleDirector {
         pendingComfort = (now + delay, now + delay + 20)
     }
 
+    // MARK: Screen turn
+
+    private var screenTurnedAt = -Double.infinity
+    /// True right after the routine rotated a screen: that display change must not abort the visit.
+    var isTurningScreen: Bool { CACurrentMediaTime() - screenTurnedAt < 5 }
+
+    /// The penguin from the other screen walks over and turns `display`. When no visit can start (one penguin, couple
+    /// off, a pet being dragged, a card open) the screen is turned straight away.
+    func turnScreen(_ display: CGDirectDisplayID, to degrees: Int) {
+        guard ScreenRotator.angle(display) != degrees else { return }
+        abortVisit()
+        primary?.wakeUp()
+        var plan = Plan(slots: [])
+        plan.turn = (display, degrees)
+        if !begin(plan, force: true) { ScreenRotator.set(degrees, on: display) }
+    }
+
+    /// The push clip is playing: rotate at its third heave, then go home.
+    private func turnTick(_ v: PetController, _ h: PetController, _ elapsed: Double) {
+        if let t = plan.turn, elapsed >= ScreenTurnPushReaction.turnAt {
+            plan.turn = nil
+            screenTurnedAt = CACurrentMediaTime()
+            ScreenRotator.set(t.degrees, on: t.display)
+        }
+        if elapsed >= ScreenTurnPushReaction.duration + 0.2 { leave(v, h) }
+    }
+
     // MARK: Triggers (reactions to the user)
 
     /// Applies the couple's reaction to something the user (or the agents) did. Uses `CoupleReactionLogic`.
@@ -221,7 +253,23 @@ final class CoupleDirector {
             if !vs.walking, now - phaseStart > 0.3 { cross(v, h, vs, hs) }
         case .crossing:
             if now - phaseStart > 40 { startRecover(); return }
-            if !vs.traveling, now - phaseStart > 0.3 { approach(v, h, hs) }
+            if !vs.traveling, now - phaseStart > 0.3 {
+                if plan.turn != nil {
+                    h.coupleFace(outDir)
+                    v.coupleFace(outDir)
+                    v.coupleWalk(toX: outDir > 0 ? hs.range.upperBound : hs.range.lowerBound, speedFactor: 1.6)
+                    go(.toWall)
+                } else { approach(v, h, hs) }
+            }
+        case .toWall:
+            if now - phaseStart > 60 { startRecover(); return }
+            if !vs.walking, now - phaseStart > 0.3 {
+                v.couplePlay(outDir > 0 ? ScreenTurnPushReaction.name : ScreenTurnPushReaction.name + "-l")
+                h.couplePlay(outDir > 0 ? ScreenTurnWatchReaction.name : ScreenTurnWatchReaction.name + "-l")
+                go(.turning)
+            }
+        case .turning:
+            turnTick(v, h, now - phaseStart)
         case .approach:
             if now - phaseStart > 40 { startRecover(); return }
             if !vs.walking, now - phaseStart > 0.3 { startActs(v, h) }
@@ -256,10 +304,12 @@ final class CoupleDirector {
         guard !isVisiting, let a = primary, let b = partner, a.coupleEnabled,
               let sa = a.coupleSnapshot, let sb = b.coupleSnapshot, sa.ready, sb.ready,
               let da = sa.display, let db = sb.display, da != db, sa.home == da, sb.home == db,
+              p.turn == nil || p.turn?.display == da || p.turn?.display == db,
               a.coupleRole != nil, b.coupleRole != nil,
               let scrA = PetController.screen(forDisplay: da), let scrB = PetController.screen(forDisplay: db) else { return false }
         var v = Bool.random() ? a : b
         if let r = p.visitor, let pick = [a, b].first(where: { $0.coupleRole == r }) { v = pick }
+        if let t = p.turn { v = da == t.display ? b : a }   // the one from the other screen does the pushing
         let h = v === a ? b : a
         let vScr = v === a ? scrA : scrB, hScr = v === a ? scrB : scrA
         outDir = hScr.frame.midX >= vScr.frame.midX ? 1 : -1
@@ -368,6 +418,7 @@ final class CoupleDirector {
     }
 
     private func run(_ v: PetController, _ h: PetController, _ vs: PetController.CoupleSnapshot, _ hs: PetController.CoupleSnapshot, _ now: Double) {
+        applyOrder(v, h)
         if cur == nil {
             var tries = 0
             while queue.isEmpty {
@@ -387,6 +438,13 @@ final class CoupleDirector {
         switch s.kind {
         case .play, .wait, .sit:
             done = done || now >= s.end
+        case .playAt(let base, let seconds, _):
+            if !s.playing, now - s.start > 0.4, !vs.walking, !hs.walking || now - s.start > 4 {
+                s.playing = true
+                faceEachOther(v, h)
+                s.end = now + (startPlay(base, v, h) ? seconds + 0.25 : 0.4)
+            }
+            done = done || (s.playing && now >= s.end)
         case .walkTogether:
             done = done || (now - s.start > 0.3 && !vs.walking && !hs.walking)
         case .chase(let chaser, _):
@@ -403,6 +461,31 @@ final class CoupleDirector {
             done = true
         }
         if done { endStep(s.kind, v, h) }
+    }
+
+    /// Starts the clip named `base` on both pets (each its own `-him` / `-her` / plain variant, mirrored for the left side).
+    private func startPlay(_ base: String, _ v: PetController, _ h: PetController) -> Bool {
+        var played = false
+        for p in [v, h] {
+            guard let r = p.coupleRole else { continue }
+            let other = p === v ? h : v
+            if let n = CoupleLogic.resolveClip(base, role: r, exists: { ReactionCatalog.named($0) != nil }) {
+                let partnerOnRight = other.coupleCurrentX > p.coupleCurrentX
+                let name = CoupleLogic.clipName(n, partnerOnRight: partnerOnRight)
+                p.couplePlay(ReactionCatalog.named(name) != nil ? name : n)
+                played = true
+            }
+        }
+        if base.contains("hug") { mood.add(.hug); saveMood() }
+        return played
+    }
+
+    /// Per-beat window order: a clip's `inFront` flag puts its penguin's window above the partner's (same rule as the previews).
+    private func applyOrder(_ v: PetController, _ h: PetController) {
+        guard let him = v.coupleRole == .him ? v : (h.coupleRole == .him ? h : nil), let her = him === v ? h : v as PetController? else { return }
+        let hf = him.coupleFrontRequest, rf = her.coupleFrontRequest
+        if hf == nil && rf == nil { return }
+        if hf == true || rf == false { him.coupleOrder(above: her) } else { her.coupleOrder(above: him) }
     }
 
     private func endStep(_ kind: CoupleStepKind, _ v: PetController, _ h: PetController) {
@@ -423,19 +506,18 @@ final class CoupleDirector {
         switch s.kind {
         case .play(let base, let seconds):
             faceEachOther(v, h)
-            var played = false
-            for p in [v, h] {
-                guard let r = p.coupleRole else { continue }
-                let other = p === v ? h : v
-                if let n = CoupleLogic.resolveClip(base, role: r, exists: { ReactionCatalog.named($0) != nil }) {
-                    let partnerOnRight = other.coupleCurrentX > p.coupleCurrentX
-                    let name = CoupleLogic.clipName(n, partnerOnRight: partnerOnRight)
-                    p.couplePlay(ReactionCatalog.named(name) != nil ? name : n)
-                    played = true
-                }
+            s.end = now + (startPlay(base, v, h) ? seconds + 0.25 : 0.4)
+        case .playAt(_, _, let gap):
+            let pair = [v, h].sorted { $0.coupleCurrentX < $1.coupleCurrentX }
+            let mid = (pair[0].coupleCurrentX + pair[1].coupleCurrentX) / 2
+            var l = mid - gap / 2, r = mid + gap / 2
+            if l < range.lowerBound { r += range.lowerBound - l; l = range.lowerBound }
+            if r > range.upperBound { l -= r - range.upperBound; r = range.upperBound }
+            if abs((pair[1].coupleCurrentX - pair[0].coupleCurrentX) - gap) > 4 {
+                pair[0].coupleWalk(toX: l); pair[1].coupleWalk(toX: r)
             }
-            if base.contains("hug") { mood.add(.hug); saveMood() }
-            s.end = now + (played ? seconds + 0.25 : 0.4)
+            faceEachOther(v, h)
+            s.end = now + 8
         case .walkTogether(let distance):
             let vRight = vs.x >= hs.x
             let leftX = vRight ? hs.x : vs.x, rightX = vRight ? vs.x : hs.x
@@ -564,6 +646,8 @@ final class CoupleDirector {
     // MARK: Interruption and end
 
     private func startRecover() {
+        // Interrupted before the push: still do what was asked.
+        if let t = plan.turn { plan.turn = nil; screenTurnedAt = CACurrentMediaTime(); ScreenRotator.set(t.degrees, on: t.display) }
         mood.calmAfterAbort(); saveMood()
         queue = []; cur = nil; slots = []
         host?.coupleEnd()

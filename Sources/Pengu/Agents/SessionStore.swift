@@ -125,13 +125,13 @@ final class SessionStore: ObservableObject {
     func addPermission(_ p: PermissionRequest) {
         pendingPermissions.append(p)
         setWaiting(p.sessionId, .waitingPermission)
-        post(.waitingPermission)
+        post(.waitingPermission, sessionId: p.sessionId)
     }
 
     func addQuestion(_ q: QuestionRequest) {
         pendingQuestions.append(q)
         setWaiting(q.sessionId, .waitingAnswer)
-        post(.waitingAnswer)
+        post(.waitingAnswer, sessionId: q.sessionId)
     }
 
     /// Removes a pending permission/question without answering (caller releases if needed).
@@ -144,8 +144,16 @@ final class SessionStore: ObservableObject {
         return sid
     }
 
-    func post(_ phase: SessionPhase) {
-        NotificationCenter.default.post(name: .penguAgentAttention, object: nil, userInfo: ["phase": phase.rawValue])
+    /// `sessionId`: the session the event belongs to. Finished / needs-you events carry the display id of the screen
+    /// that session's terminal is on ("screen"), so only the penguin on that screen reacts and shows the card.
+    func post(_ phase: SessionPhase, sessionId: String? = nil) {
+        var info: [String: Any] = ["phase": phase.rawValue]
+        #if canImport(AppKit)
+        if let sessionId, phase != .error, let s = session(sessionId), let id = SessionScreens.displayID(for: s) {
+            info["screen"] = UInt32(id)
+        }
+        #endif
+        NotificationCenter.default.post(name: .penguAgentAttention, object: nil, userInfo: info)
     }
 
     /// Drops finished sessions older than 10 min and enforces the cap.

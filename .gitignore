@@ -39,3 +39,10 @@ tools/panellab/panellab
 
 # compiled spec exporter
 tools/specexport/specexport
+
+# third-party reference art, other projects, scratch: never publish
+docs/reference/
+docs/nitin/
+docs/.scene_brief.txt
+tools/brainlab/brainlab-*
+tools/brainlab/propsheet/propsheet-bin

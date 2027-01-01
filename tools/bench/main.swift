@@ -167,6 +167,79 @@ case "petshot":
     off.savePNG(URL(fileURLWithPath: args[3]))
     print("feet", PetGeometry.feetPoint, "head", PetGeometry.headPoint, "top", PetGeometry.headTop, "body", PetGeometry.bodyRect)
 
+case "specrender":
+    // specrender <outdir>: the Windows port's reference set (see windows/spec/README.md, "Metal reference renders").
+    // states {rest, idle, walk, happy} x views {pet, front, threeQuarter, side, back}, 600x720, 4x MSAA, transparent.
+    let outDir = URL(fileURLWithPath: args[2], isDirectory: true)
+    try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+    let w = 600, h = 720
+    let aspect = Float(w) / Float(h)
+    let off = OffscreenRect(device: device, width: w, height: h)
+    let rest = makeRest(renderer)
+    func r6(_ v: Float) -> Double { (Double(v) * 1e6).rounded() / 1e6 }
+    func v3(_ v: SIMD3<Float>) -> [Double] { [r6(v.x), r6(v.y), r6(v.z)] }
+    // Same mapping as PenguinAnimator.makeTransforms (applyPose), without blink or cross-fade.
+    func specPose(_ p: PenguinPose) {
+        func f(_ v: Double) -> Float { Float(v) }
+        func np(_ x: PenguinNodeTransform) -> NodePose { NodePose(position: x.position, rotation: x.rotation, scale: x.scale) }
+        var root = rest.root; root.position.y = f(p.rootY); root.rotation = SIMD3(f(p.rootRotX), 0, f(p.rootRotZ))
+        var body = rest.body; body.scale = SIMD3(f(p.bodyScaleXZ), f(p.bodyScaleY), f(p.bodyScaleXZ))
+        var head = rest.head; head.rotation = SIMD3(f(p.headRotX), f(p.headRotY), f(p.headRotZ))
+        var fl = rest.flipperL; fl.rotation = SIMD3(f(p.flipperSwingL), 0, f(p.flipperOut))
+        var fr = rest.flipperR; fr.rotation = SIMD3(f(p.flipperSwingR), 0, f(-p.flipperOut))
+        var ftL = rest.footL
+        ftL.position = SIMD3(rest.footL.position.x, rest.footL.position.y + f(p.footLiftL), rest.footL.position.z + f(p.footStrideL))
+        ftL.rotation.x = f(p.footPitchL)
+        var ftR = rest.footR
+        ftR.position = SIMD3(rest.footR.position.x, rest.footR.position.y + f(p.footLiftR), rest.footR.position.z + f(p.footStrideR))
+        ftR.rotation.x = f(p.footPitchR)
+        var beak = rest.beakLower; beak.rotation.x = f(p.beakOpen)
+        renderer.pose["root"] = np(root); renderer.pose["body"] = np(body); renderer.pose["head"] = np(head)
+        renderer.pose["flipper_L"] = np(fl); renderer.pose["flipper_R"] = np(fr)
+        renderer.pose["foot_L"] = np(ftL); renderer.pose["foot_R"] = np(ftR); renderer.pose["beak_lower"] = np(beak)
+    }
+    var entries: [[String: Any]] = []
+    for state in ["rest", "idle", "walk", "happy"] {
+        for view in ["pet", "front", "threeQuarter", "side", "back"] {
+            let t: Double = state == "happy" ? 0.22 : state == "walk" ? 0.1 : 0
+            renderer.pose.removeAll()
+            renderer.eyeOpen = 1; renderer.happyEyes = 0
+            renderer.mask = false; renderer.bend = true; renderer.shadow = true
+            renderer.sprites = []; renderer.outfit = []; renderer.rootYawOffset = 0
+            if state != "rest" {
+                let p = PenguinPoses.pose(for: PenguinAnimationState(rawValue: state)!, at: t)
+                specPose(p)
+                let happy = Float(min(max(p.happyEyes, 0), 1))
+                renderer.happyEyes = happy
+                renderer.eyeOpen = max(0, 1 - happy)
+            }
+            let shell = PenguinRenderer.recommendedShellScale(pixelHeight: view == "pet" ? h * 180 / 240 : h)
+            renderer.shellScale = shell
+            let cam: (viewProj: float4x4, eye: SIMD3<Float>)
+            var fov: Float = aspect < 0.8 ? 44 : 30, target = SIMD3<Float>(0, 1.22, 0)
+            switch view {
+            case "pet": cam = PetGeometry.camera(aspect: aspect); fov = PetGeometry.fovY; target = PetGeometry.cameraTarget
+            case "front": cam = PenguinView.front.camera(aspect: aspect)
+            case "threeQuarter": cam = PenguinView.threeQuarter.camera(aspect: aspect)
+            case "side": cam = PenguinView.side.camera(aspect: aspect)
+            default: cam = PenguinView.back.camera(aspect: aspect)
+            }
+            let cb = queue.makeCommandBuffer()!
+            let enc = cb.makeRenderCommandEncoder(descriptor: off.pass())!
+            renderer.encode(enc, viewProj: cam.viewProj, camPos: cam.eye)
+            enc.endEncoding(); cb.commit(); cb.waitUntilCompleted()
+            let name = "\(state)_\(view)_t" + String(format: "%.2f", t)
+            off.savePNG(outDir.appendingPathComponent(name + ".png"))
+            entries.append(["file": name + ".png", "state": state, "view": view, "t": t, "width": w, "height": h,
+                            "shellScale": r6(shell),
+                            "camera": ["fov": Double(fov), "eye": v3(cam.eye), "target": v3(target), "near": 0.1, "far": 100] as [String: Any],
+                            "msaa": 4, "background": "transparent"])
+            print(name)
+        }
+    }
+    let json = try JSONSerialization.data(withJSONObject: ["images": entries], options: [.prettyPrinted, .sortedKeys])
+    try json.write(to: outDir.appendingPathComponent("manifest.json"))
+
 case "bench":
     let size = Int(args[2]) ?? 240
     let frames = Int(args[3]) ?? 300

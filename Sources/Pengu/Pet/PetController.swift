@@ -173,7 +173,7 @@ final class PetController {
     /// setting is off or there is a single screen).
     private func reconcileScreens() {
         guard isPrimary, panel != nil else { return }
-        CoupleDirector.shared.abortVisit()
+        if !CoupleDirector.shared.isTurningScreen { CoupleDirector.shared.abortVisit() }
         let screens = NSScreen.screens
         guard perScreenEnabled, screens.count > 1 else {
             companions.forEach { $0.shutdown() }
@@ -288,6 +288,8 @@ final class PetController {
         set { defaults.set(newValue, forKey: "pengu.couple.swap"); applyCoupleSettings() }
     }
     /// Panel read-out: every pet (the primary first, then one per extra screen). Only the primary has companions.
+    /// This pet's window (the card follows it when the event is on this pet's screen).
+    var cardPanel: NSPanel? { panel }
     var panelPets: [PetController] { isPrimary ? [self] + companions : [self] }
     /// Name of the display this pet lives on (panel read-out).
     var panelScreenName: String {
@@ -444,6 +446,17 @@ final class PetController {
                           to: CGPoint(x: PetLogic.clamp(tx, to: r), y: floorY(dest)), screen: dest)
     }
 
+    /// The playing clip's window-order request (nil = no preference).
+    var coupleFrontRequest: Bool? { coupleControlled ? brain?.frontRequest : nil }
+
+    /// Puts this pet's window directly above `other`'s (cheap when already there).
+    func coupleOrder(above other: PetController) {
+        guard let a = panel, let b = other.panel, a.isVisible, b.isVisible, coupleTopWindow != a.windowNumber else { return }
+        a.order(.above, relativeTo: b.windowNumber)
+        coupleTopWindow = a.windowNumber; other.coupleTopWindow = a.windowNumber
+    }
+    var coupleTopWindow = 0
+
     func coupleFace(_ dir: CGFloat) { faceDir = dir >= 0 ? 1 : -1; touch() }
 
     func couplePlay(_ clip: String) {
@@ -525,7 +538,7 @@ final class PetController {
         default: break
         }
         panel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
-        if isPrimary { AgentCardController.shared.update(petFrame: panel.frame) }
+        if AgentCardController.shared.follows(panel) { AgentCardController.shared.update(petFrame: panel.frame) }
         save()
     }
 
@@ -561,7 +574,8 @@ final class PetController {
         guard agentCancellables.isEmpty else { return }
         let n = NotificationCenter.default.addObserver(forName: .penguAgentAttention, object: nil, queue: .main) { [weak self] note in
             let phase = (note.userInfo?["phase"] as? String).flatMap(SessionPhase.init(rawValue:))
-            MainActor.assumeIsolated { self?.attention(phase) }
+            let screen = (note.userInfo?["screen"] as? UInt32).map { CGDirectDisplayID($0) }
+            MainActor.assumeIsolated { self?.attention(phase, screen: screen) }
         }
         observers.append((NotificationCenter.default, n))
         let store = SessionStore.shared
@@ -571,7 +585,17 @@ final class PetController {
             .store(in: &agentCancellables)
     }
 
-    private func attention(_ phase: SessionPhase?) {
+    /// The display this pet lives on, when there is a pet per screen (nil with a single pet: it reacts to everything).
+    var ownDisplay: CGDirectDisplayID? { isPrimary ? (companions.isEmpty ? nil : homeDisplay) : homeDisplay }
+
+    /// The pet (primary or companion) living on display `id`.
+    func pet(onDisplay id: CGDirectDisplayID) -> PetController? {
+        ([self] + companions).first { $0.ownDisplay == id }
+    }
+
+    private func attention(_ phase: SessionPhase?, screen: CGDirectDisplayID? = nil) {
+        // A finished / needs-you event from a session on another screen belongs to that screen's pet.
+        if let screen, let mine = ownDisplay, mine != screen { return }
         // The second pet of a couple reacts a beat later, so the two don't move in lockstep.
         guard isPrimary else {
             DispatchQueue.main.asyncAfter(deadline: .now() + Double.random(in: 0.35...0.8)) { [weak self] in
@@ -1000,7 +1024,7 @@ final class PetController {
         }
 
         if panel.frame.origin != NSPoint(x: x, y: y) { panel.setFrameOrigin(NSPoint(x: x, y: y)) }
-        if isPrimary { AgentCardController.shared.update(petFrame: panel.frame) }
+        if AgentCardController.shared.follows(panel) { AgentCardController.shared.update(petFrame: panel.frame) }
         motion = m
         view.motion = m
         retimeIfNeeded()

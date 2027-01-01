@@ -51,6 +51,25 @@ final class AgentCardController {
         startObserving()
     }
 
+    /// True for the pet whose panel the card follows (the primary's until a session on another screen needs attention).
+    func follows(_ panel: NSPanel) -> Bool {
+        // The followed pet's window can be gone (its screen was removed): fall back to the primary pet only, or every
+        // pet would move the card and it would jump between screens.
+        if petPanel == nil { petPanel = PetController.shared.cardPanel }
+        return petPanel === panel
+    }
+
+    private func retarget(toSession id: String) {
+        guard !shown, let s = store.session(id) else { return }
+        retarget(toDisplay: SessionScreens.displayID(for: s))
+    }
+
+    /// Moves the card to the pet on the screen the event's session is on (a card already open is left where it is).
+    private func retarget(toDisplay id: CGDirectDisplayID?) {
+        guard !shown, let id, let pet = PetController.shared.pet(onDisplay: id), let p = pet.cardPanel else { return }
+        attach(to: p)
+    }
+
     func toggle() {
         if shown { hide() } else { show(reason: .manual) }
     }
@@ -127,13 +146,19 @@ final class AgentCardController {
         store.$pendingPermissions
             .sink { [weak self] list in
                 guard let self else { return }
-                if !list.isEmpty { self.show(reason: .permission) }
+                if let last = list.last {
+                    self.retarget(toSession: last.sessionId)
+                    self.show(reason: .permission)
+                }
             }
             .store(in: &cancellables)
         store.$pendingQuestions
             .sink { [weak self] list in
                 guard let self else { return }
-                if !list.isEmpty { self.show(reason: .question) }
+                if let last = list.last {
+                    self.retarget(toSession: last.sessionId)
+                    self.show(reason: .question)
+                }
             }
             .store(in: &cancellables)
         // Any change in the store counts as activity while the card is open.
@@ -169,7 +194,11 @@ final class AgentCardController {
 
         let o = NotificationCenter.default.addObserver(forName: .penguAgentAttention, object: nil, queue: .main) { [weak self] note in
             let phase = (note.userInfo?["phase"] as? String).flatMap(SessionPhase.init(rawValue:))
-            Task { @MainActor in self?.handleAttention(phase) }
+            let screen = (note.userInfo?["screen"] as? UInt32).map { CGDirectDisplayID($0) }
+            Task { @MainActor in
+                if phase == .finished || phase == .waitingPermission || phase == .waitingAnswer { self?.retarget(toDisplay: screen) }
+                self?.handleAttention(phase)
+            }
         }
         observers.append(o)
     }

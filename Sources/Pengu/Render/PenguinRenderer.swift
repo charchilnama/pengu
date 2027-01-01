@@ -72,7 +72,7 @@ struct DrawU {
     var partDark: Float = 0, bareLift: Float = 1, ivoryScale: Float = 1, ivoryWarm: Float = 0
     var isShell: Int32 = 0, hasMaps: Int32 = 0, hasMap: Int32 = 0, useVColor: Int32 = 0
     var kind: Int32 = 1
-    var clearcoat: Float = 0, pad1: Float = 0, pad2: Float = 0   // pad1: eye-patch fur (0 open ... 1 closed), body shells only
+    var clearcoat: Float = 0, pad1: Float = 0, pad2: Float = 0, blush: Float = 0   // pad1: eye-patch fur (0 open ... 1 closed), body shells only
     var tintCol = SIMD4<Float>(0.98, 0.48, 0.63, 0.52)
 }
 
@@ -103,6 +103,11 @@ final class PenguinRenderer {
     static let maxSprites = 128
     private let noDepthState: MTLDepthStencilState
     private var arcVB: MTLBuffer!, arcIB: MTLBuffer!
+    /// FACE meshes (unit size, built once): soft bar (x -1...1), sphere, teardrop (tip toward +x).
+    private struct SimpleMesh { var vb: MTLBuffer; var ib: MTLBuffer; var count: Int }
+    private var barMesh: SimpleMesh?, ballMesh: SimpleMesh?, dropMesh: SimpleMesh?
+    private var beakLowerIndex: Int?
+    private var beakLo = SIMD3<Float>(repeating: 0), beakHi = SIMD3<Float>(repeating: 0)
     private var arcIndexCount = 0
     private struct EyeSide { var centre: SIMD3<Float>; var nodes: [Int] }
     private var eyeSides: [EyeSide] = []
@@ -139,6 +144,11 @@ final class PenguinRenderer {
     /// Happy "^ ^" closed eyes 0...1 (uniform scale of the arcs, not drawn at <= 0.02). Independent of `eyeOpen`:
     /// the animator hides the open eyes (eyeOpen = 0) while happy.
     var happyEyes: Float = 0
+    /// FACE (couple scenes): brows per eye (-1 sad inner end up ... +1 angry inner end down, 0 = not drawn), both brows up/down,
+    /// `> <` squeezed eyes, `— —` flat closed eyes, tongue on the lower beak, tears, cheek blush multiplier, lowered upper lids (all 0...1).
+    /// The caller hides the open eyes (eyeOpen = 0) while squeeze / lineEyes > 0.
+    var browL: Float = 0, browR: Float = 0, browLift: Float = 0
+    var squeeze: Float = 0, lineEyes: Float = 0, tongue: Float = 0, tear: Float = 0, blush: Float = 0, lidDroop: Float = 0
     /// Gaze direction -1...1 (x = towards screen right for a viewer in front, y = up) for the eyes, from the cursor.
     /// Moves each open eye (and its highlights) inside its socket, clamped to the unit square.
     var gaze = SIMD2<Float>(0, 0)
@@ -305,7 +315,123 @@ final class PenguinRenderer {
         arcVB = device.makeBuffer(bytes: verts, length: verts.count * 4)!
         arcIB = device.makeBuffer(bytes: idx, length: idx.count * 4)!
         arcIndexCount = idx.count
+        barMesh = makeRevolved { x in x.magnitude < 0.55 ? 1 : sqrt(max(0, 1 - pow((x.magnitude - 0.55) / 0.45, 2))) }
+        ballMesh = makeRevolved { x in sqrt(max(0, 1 - x * x)) }
+        dropMesh = makeRevolved { x in 0.78 * (1 - x) * sqrt(max(0, 1 - x * x)) * 0.9 + 0.0 }
+        if let b0 = nodeIndex["beak_lower"], let bi = glb.nodes[b0].mesh != nil ? b0 : glb.nodes[b0].children.first(where: { glb.nodes[$0].mesh != nil }), let mi = glb.nodes[bi].mesh {
+            beakLowerIndex = bi
+            var lo = SIMD3<Float>(repeating: .infinity), hi = SIMD3<Float>(repeating: -.infinity)
+            let v = glb.meshes[mi].vertices
+            for k in stride(from: 0, to: v.count, by: 12) { let p = SIMD3(v[k], v[k + 1], v[k + 2]); lo = pointwiseMin(lo, p); hi = pointwiseMax(hi, p) }
+            beakLo = lo; beakHi = hi
+            if ProcessInfo.processInfo.environment["FACE_PRINT"] != nil { print("FACE beak lo", lo, "hi", hi, "eyes", eyeSides.map { $0.centre }) }
+        }
     }
+
+    /// Surface of revolution about the x axis with radius profile r(x), x in -1...1 (unit size; callers scale it).
+    private func makeRevolved(_ profile: (Float) -> Float) -> SimpleMesh {
+        let nx = 28, na = 14
+        var verts: [Float] = [], idx: [UInt32] = []
+        for i in 0...nx {
+            let x = -1 + 2 * Float(i) / Float(nx)
+            let r = profile(x)
+            let e: Float = 0.002
+            let dr = (profile(min(1, x + e)) - profile(max(-1, x - e))) / (min(1, x + e) - max(-1, x - e))
+            for j in 0...na {
+                let a = Float(j) / Float(na) * 2 * .pi
+                let n = normalize(SIMD3(-dr, cos(a), sin(a)))
+                verts += [x, r * cos(a), r * sin(a), n.x, n.y, n.z, Float(i) / Float(nx), Float(j) / Float(na), 1, 1, 1, 1]
+            }
+        }
+        for i in 0..<nx { for j in 0..<na {
+            let a = UInt32(i * (na + 1) + j), b = a + 1, c = a + UInt32(na + 1), d = c + 1
+            idx += [a, c, b, b, c, d]
+        } }
+        return SimpleMesh(vb: device.makeBuffer(bytes: verts, length: verts.count * 4)!, ib: device.makeBuffer(bytes: idx, length: idx.count * 4)!, count: idx.count)
+    }
+
+    /// FACE: brows, `> <` / `— —` eyes, tongue and tears, drawn after the fur like the happy arcs.
+    private func encodeFace(_ enc: MTLRenderCommandEncoder) {
+        guard let head = headIndex, let bar = barMesh, let ball = ballMesh, let drop = dropMesh else { return }
+        let hm = worldMatrix(head)
+        var u = DrawU()
+        u.roughness = 0.55; u.kind = 1
+        enc.setFragmentTexture(white, index: 4)
+        func draw(_ m: SimpleMesh, _ model: float4x4) {
+            u.model = model; u.normalMat = model.inverse.transpose
+            enc.setVertexBuffer(m.vb, offset: 0, index: 0)
+            enc.setVertexBytes(&u, length: MemoryLayout<DrawU>.stride, index: 2)
+            enc.setFragmentBytes(&u, length: MemoryLayout<DrawU>.stride, index: 2)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: m.count, indexType: .uint32, indexBuffer: m.ib, indexBufferOffset: 0)
+            lastTriangles += m.count / 3; lastDrawCalls += 1
+        }
+        func rz(_ a: Float) -> float4x4 { float4x4(simd_quatf(angle: a, axis: SIMD3(0, 0, 1))) }
+        let dark = linearHex(0x1A1A1A)
+        for (k, side) in eyeSides.enumerated() {
+            let c = side.centre
+            let inner: Float = c.x > 0 ? -1 : 1            // direction from this eye toward the face centre
+            let base = hm * translation(c)
+            u.baseColor = dark; u.baseColor.w = 1; u.clearcoat = 0; u.roughness = 0.55; u.kind = 1
+            // brows (value per eye; L / R follow the eye node names)
+            let bv = k == 0 ? browL : browR
+            if abs(bv) > 0.02 || abs(browLift) > 0.02 {
+                let tilt = -inner * bv * tn(4, 0.5)
+                let y: Float = tn(0, 0.2) - browLift * 0.07 + (bv > 0 ? -0.004 * bv : 0.006 * -bv)
+                let len = tn(3, 0.1) * min(1, max(abs(bv), abs(browLift)) * 4)
+                draw(bar, base * translation(SIMD3(-inner * 0.004, y, tn(1, 0.125))) * rz(tilt) * scaling(SIMD3(len, tn(2, 0.026), 0.03)))
+            }
+            // flat closed eyes
+            if lineEyes > 0.02 {
+                draw(bar, base * translation(SIMD3(0, tn(6, -0.005), 0.1)) * scaling(SIMD3(tn(5, 0.125) * lineEyes, tn(2, 0.026), 0.03)))
+            }
+            // `> <` chevrons
+            if squeeze > 0.02 {
+                let ang: Float = 0.62
+                let apex = SIMD3<Float>(inner * tn(8, 0.07), tn(6, -0.005), 0.1)
+                for sgn in [Float(1), -1] {
+                    let dir = SIMD2<Float>(-inner * cos(ang), sgn * sin(ang))
+                    let half: Float = tn(7, 0.09) * squeeze
+                    let ctr = apex + SIMD3(dir.x * half, dir.y * half, 0)
+                    draw(bar, base * translation(ctr) * rz(atan2(dir.y, dir.x)) * scaling(SIMD3(half, tn(2, 0.026), 0.03)))
+                }
+            }
+            // tears: a welling bead on the lower lid, then two drops sliding down the cheek
+            if tear > 0.02 {
+                u.baseColor = linearHex(0xCFEAFF); u.baseColor.w = 1; u.kind = 2; u.clearcoat = 1; u.roughness = 0.08
+                let outer = -inner
+                let well = min(1, tear * 2)
+                draw(ball, base * translation(SIMD3(outer * tn(14, 0.07), tn(15, -0.15) - 0.01 * well, 0.11)) * scaling(SIMD3(0.036, 0.028, 0.028) * well))
+                if tear > 0.45 {
+                    let k2 = min(1, (tear - 0.45) / 0.4)
+                    let clock = Float(ProcessInfo.processInfo.systemUptime)
+                    for n in 0..<2 {
+                        let ph = (clock * 0.9 + Float(n) * 0.5 + Float(k) * 0.17).truncatingRemainder(dividingBy: 1)
+                        let yy = tn(15, -0.15) - 0.03 - ph * 0.3
+                        let sz = (0.028 + 0.008 * (1 - ph)) * k2
+                        let fade = 1 - max(0, (ph - 0.75) / 0.25)
+                        draw(drop, base * translation(SIMD3(outer * tn(14, 0.07) * 1.1, yy, 0.11)) * rz(.pi / 2) * scaling(SIMD3(1.55, 1, 1) * sz * fade))
+                    }
+                }
+            }
+        }
+        // tongue on the lower beak (only visible while the beak is open)
+        if tongue > 0.02, let bi = beakLowerIndex {
+            u.baseColor = linearHex(0xFF8FA3); u.baseColor.w = 1; u.kind = 1; u.clearcoat = 0; u.roughness = 0.45
+            let cx = (beakLo.x + beakHi.x) * 0.5
+            let p = SIMD3<Float>(cx + tn(13, 0), beakHi.y + tn(10, -0.11), beakHi.z + tn(11, 0.08))
+            draw(ball, worldMatrix(bi) * translation(p) * scaling(SIMD3(tn(12, 0.1), tn(12, 0.1) * 0.35, tn(12, 0.1) * 1.3) * tongue))
+        }
+    }
+    /// Lab-only tuning hook: FACE_TUNE=i:v,i:v overrides face offsets without a rebuild.
+    private static let tuneOverrides: [Int: Float] = {
+        var d: [Int: Float] = [:]
+        for kv in (ProcessInfo.processInfo.environment["FACE_TUNE"] ?? "").split(separator: ",") {
+            let p = kv.split(separator: ":"); if p.count == 2, let i = Int(p[0]), let v = Float(p[1]) { d[i] = v }
+        }
+        return d
+    }()
+    private func tn(_ i: Int, _ def: Float) -> Float { Self.tuneOverrides[i] ?? def }
+    var tonguePos = SIMD3<Float>(0, 0.0, 0)
 
     /// Fur shell count for a part at the current `shellScale` (min 6, never above the authored count).
     private func scaledShells(_ n: Int) -> Int {
@@ -535,7 +661,7 @@ final class PenguinRenderer {
                 let isEye = ni == side.nodes[0]
                 let off = gazeOffset(centre: c, factor: isEye ? 1 : 0.6)
                 // socket at c: model = head * T(c) * [gaze offset, blink scale] * T(-c) * rest
-                model = worldMatrix(head) * translation(c) * translation(off) * scaling(SIMD3(1, eyeOpen, 1)) * translation(-c) * rest
+                model = worldMatrix(head) * translation(c) * translation(off + SIMD3(0, -0.03 * lidDroop, 0)) * scaling(SIMD3(1, eyeOpen * (1 - 0.5 * lidDroop), 1)) * translation(-c) * rest
             }
             var u = DrawU()
             u.model = model
@@ -544,6 +670,7 @@ final class PenguinRenderer {
             u.roughness = mat.roughness
             u.clearcoat = mat.clearcoat
             u.pad2 = furPink
+            u.blush = blush
             u.tintCol = furTint
             if let img = mat.textureImage, let t = albedo[img] {
                 u.hasMap = 1
@@ -622,6 +749,7 @@ final class PenguinRenderer {
                 lastDrawCalls += 1
             }
         }
+        encodeFace(enc)
         // OUTFIT 3D: worn accessories, skinned to the same node matrices as the fur body (depth tested against the fur)
         if !outfit.isEmpty, let o = outfitRenderer, let bi = nodeIndex["body_mesh"] {
             o.encode(enc, frame: f, body: worldMatrix(bi), headMatrix: headM, wear: outfit, motion: outfitMotion)

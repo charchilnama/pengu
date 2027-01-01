@@ -249,7 +249,9 @@ extension CoupleLogic {
     /// A scene is valid when every `.play` base resolves for both roles and each resolved clip has its "-l" twin.
     static func clipGaps(_ steps: [CoupleStepKind], exists: (String) -> Bool) -> [String] {
         var gaps: [String] = []
-        for case .play(let base, _) in steps {
+        for step in steps {
+            let base: String
+            switch step { case .play(let b, _): base = b; case .playAt(let b, _, _): base = b; default: continue }
             for role in [CoupleRole.him, .her] {
                 guard let n = resolveClip(base, role: role, exists: exists) else { gaps.append("\(base): no clip for \(role.rawValue)"); continue }
                 if !exists(n + "-l") { gaps.append("\(n): missing mirrored twin \(n)-l") }
