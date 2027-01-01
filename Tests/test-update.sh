@@ -28,7 +28,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>PenguUpdatePublicKey</key><string>$PUB</string></dict></plist>
 PL
 codesign --force --sign - "$APP" >/dev/null 2>&1
-OUT_TXT="$(scripts/release.sh --app "$APP" --out "$T/dist" --key "$KEY")" || { echo "$OUT_TXT"; echo "FAIL release dry run"; exit 1; }
+OUT_TXT="$(scripts/release.sh --app "$APP" --out "$T/dist" --key "$KEY" --version 0.1.0 --build 1)" || { echo "$OUT_TXT"; echo "FAIL release dry run"; exit 1; }
 echo "$OUT_TXT" | grep -q "dry run: nothing published" || { echo "FAIL dry run message"; exit 1; }
 [ -f "$T/dist/Pengu-0.1.0.zip" ] && [ -f "$T/dist/latest.json" ] || { echo "FAIL dist files"; exit 1; }
 python3 -I -c "import json,sys; d=json.load(open('$T/dist/latest.json')); assert d['version']=='0.1.0' and d['build']==1 and d['size']>0 and len(d['sha256'])==64 and d['url'].endswith('/v0.1.0/Pengu-0.1.0.zip') and d['notes']" \
