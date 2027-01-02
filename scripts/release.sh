@@ -73,7 +73,9 @@ PLIST="$APP/Contents/Info.plist"
 codesign --verify --deep --strict "$APP" || die "app signature does not verify"
 if [ "$BUILT" = 1 ]; then
   for bin in "$APP/Contents/MacOS/Pengu" "$APP/Contents/MacOS/pengu-hook"; do
-    lipo "$bin" -verify_arch arm64 x86_64 || die "$(basename "$bin") is not universal (arm64 + x86_64)"
+    archs=" $(lipo -archs "$bin") "
+    case "$archs" in *" arm64 "*) ;; *) die "$(basename "$bin") has no arm64 build" ;; esac
+    case "$archs" in *" x86_64 "*) ;; *) die "$(basename "$bin") has no Intel (x86_64) build" ;; esac
   done
 fi
 PUB="$("$SIGN" pubkey "$KEY")"
