@@ -52,6 +52,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         sleepItem.isEnabled = pet.isVisible
         chatItem.isHidden = !ChatPrefs.chatEnabled()
         recapItem.isHidden = !RecapPrefs.enabled()
+        // UPDATE: name the new version in the menu once one is known.
+        if case .available(let m) = UpdateChecker.shared.status { updateItem.title = "Update to \(m.version)…" }
+        else { updateItem.title = "Check for Updates…" }
         refreshTurnMenu()
         // SHORTCUTS: show the recorded keys on the menu items (display only; Shortcuts/ShortcutManager.swift).
         let sc = ShortcutManager.shared

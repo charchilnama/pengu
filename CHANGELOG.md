@@ -3,6 +3,10 @@
 Newest first. `scripts/release.sh` publishes the section matching `MARKETING_VERSION` in `project.yml`
 as the release notes, so every release needs a `## [x.y.z]` heading here.
 
+## [0.2.1] - 2027-01-02
+
+- Pengu now tells you when a new version is out: a bubble above the penguin (once per version) and "Update to x.y.z" in the menu. Installing is still your click.
+
 ## [0.2.0] - 2027-01-01
 
 - Two screens, two penguins: couple mode with visits, scenes, moods and a Couple page in the panel.

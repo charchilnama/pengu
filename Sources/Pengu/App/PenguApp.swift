@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Agent watcher: hook socket -> router -> session store -> card; decisions go back through the server.
         SessionStore.shared.responder = HookServer.shared
         HookServer.shared.start(handler: AgentEventRouter.shared)
+        UpdateNoticeController.shared.start()   // UPDATE: bubble above the pet when a new version is out
         UpdateChecker.shared.start()   // UPDATE: check shortly after launch, then about every 24 h (Update/)
         if PenguSettings.shared.openPanelAtLaunch { PanelWindowController.shared.show() }
     }
