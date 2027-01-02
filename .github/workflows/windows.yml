@@ -48,9 +48,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           dotnet tool restore
-          [xml]$p = Get-Content src/Pengu.Pet/Pengu.Pet.csproj
-          $v = @($p.Project.PropertyGroup.Version | Where-Object { $_ })[0]
-          if (-not $v) { $v = '0.0.1' }
+          $v = (dotnet msbuild src/Pengu.Pet/Pengu.Pet.csproj -getProperty:Version).Trim()
           dotnet vpk pack --skip-updates --runtime win-x64 --packId PenguApp --packVersion "$v" --packTitle Pengu --packAuthors charchilnama --packDir out/publish --mainExe Pengu.Pet.exe --icon src/Pengu.Pet/Assets/Pengu.ico --delta None --noPortable --shortcuts StartMenuRoot --outputDir out/installer
 
       - uses: actions/upload-artifact@v4
