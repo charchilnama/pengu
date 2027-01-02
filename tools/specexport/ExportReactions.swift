@@ -10,11 +10,13 @@ let poseChannels = ["t", "headYaw", "headPitch", "headRoll", "gazeX", "gazeY", "
 let spriteChannels = ["kind", "anchor", "x", "y", "z", "size", "rotation", "alpha", "tintR", "tintG", "tintB", "flipX", "front"]
 let anchorNames = ["root", "head", "world"]
 
-func poseRow(_ t: Double, _ p: ReactionPose) -> J {
-    .nums([t, p.headYaw, p.headPitch, p.headRoll, p.gazeX, p.gazeY, p.eyeOpen, p.happyEyes, p.beakOpen,
+func poseRow(_ t: Double, _ p: ReactionPose) -> J { .nums(poseValues(t, p)) }
+
+func poseValues(_ t: Double, _ p: ReactionPose) -> [Double] {
+    [t, p.headYaw, p.headPitch, p.headRoll, p.gazeX, p.gazeY, p.eyeOpen, p.happyEyes, p.beakOpen,
            p.flipperRaiseL, p.flipperRaiseR, p.flipperSwingL, p.flipperSwingR, p.squash, p.bodyLean,
            p.rootX, p.rootY, p.rootRoll, p.rootYaw, p.rootScale, p.rootWidth,
-           p.feetRotL, p.feetRotR, p.feetLiftL, p.feetLiftR])
+           p.feetRotL, p.feetRotR, p.feetLiftL, p.feetLiftR]
 }
 
 func spriteRow(_ s: ReactionSprite) -> J {
@@ -241,5 +243,37 @@ func exportBasePoses() -> J {
         ("animatorRows", .arr(rows)),
         ("rigTransformsLayout", .str("each node = [px, py, pz, rotX, rotY, rotZ, sx, sy, sz] (rotation: Euler XYZ radians)")),
         ("rigTransforms", .arr(rigs)),
+    ])
+}
+
+/// Couple-mode clips (visits, scenes, screen turn, throwing). Sampled at 10 Hz to keep the file small.
+func exportCoupleClips() -> J {
+    let face = ["browL", "browR", "browLift", "squeeze", "lineEyes", "tongue", "tear", "blush", "lidDroop", "inFront"]
+    let plain = CoupleClips.all.filter { !$0.name.hasSuffix("-l") }
+    let mirrored = Array(CoupleClips.all.filter { $0.name.hasSuffix("-l") }.prefix(12))
+    var clips: [J] = []
+    for c in plain + mirrored {
+        var times: [Double] = []
+        var i = 0
+        while Double(i) / 10 < c.duration { times.append(Double(i) / 10); i += 1 }
+        times.append(c.duration)
+        var rows: [J] = [], sprites: [J] = []
+        for t in times {
+            let p = c.pose(at: t)
+            let front: Double = p.inFront.map { $0 ? 1 : 0 } ?? -1
+            rows.append(.nums(poseValues(t, p) + [p.browL, p.browR, p.browLift, p.squeeze, p.lineEyes, p.tongue, p.tear, p.blush, p.lidDroop, front]))
+            sprites.append(.arr(p.sprites.map(spriteRow)))
+        }
+        clips.append(.obj([("name", .str(c.name)), ("duration", .num(c.duration)), ("staysStill", .bool(c.staysStill)),
+                           ("rows", .arr(rows)), ("sprites", .arr(sprites))]))
+    }
+    return .obj([
+        ("schemaVersion", .int(1)),
+        ("generatedFrom", .str(generatedFromText)),
+        ("description", .str("Every CoupleClips.all clip whose name does not end in -l, then the first 12 mirrored (-l) ones to check the mirror rule. Sampled at t = i/10 s plus t = duration. rows = reaction_clips channels + faceChannels (inFront: -1 unset, 0 behind, 1 in front). Sprite rows as in reaction_clips.json.")),
+        ("tolerance", .obj([("abs", .num(1e-8))])),
+        ("channels", .strs(poseChannels + face)),
+        ("spriteKinds", .strs(SpriteKind.allCases.map { String(describing: $0) })),
+        ("clips", .arr(clips)),
     ])
 }

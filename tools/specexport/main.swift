@@ -24,6 +24,7 @@ let files: [(String, () -> J)] = [
     ("params.json", exportParams),
     ("golden/reaction_clips.json", exportClips),
     ("golden/reaction_player.json", exportPlayer),
+    ("golden/couple_clips.json", exportCoupleClips),
     ("golden/helpers.json", exportHelpers),
     ("golden/base_poses.json", exportBasePoses),
     ("golden/pet_geometry.json", exportGeometry),
