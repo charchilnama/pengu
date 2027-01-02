@@ -28,9 +28,10 @@ public class SpriteAtlasTests
         {
             var layout = new SpriteAtlasLayout(Sprites);
             var r = SvgAtlasBaker.Bake(device, Sprites, layout);
-            Assert.Empty(r.Missing);
+            // The couple kinds have no SVG (the Mac draws them in code); they come from the baked windows/assets/atlas.png.
+            Assert.Equal(Enum.GetValues<SpriteKind>().Where(k => !layout.FromSvg[(int)k]).Select(SpriteAtlasLayout.Name), r.Missing);
             int W = SpriteAtlasLayout.WidthPx;
-            foreach (var k in Enum.GetValues<SpriteKind>())
+            foreach (var k in Enum.GetValues<SpriteKind>().Where(k => layout.FromSvg[(int)k]))
             {
                 var rect = layout.PixelRect(k);
                 int inside = 0, outside = 0;

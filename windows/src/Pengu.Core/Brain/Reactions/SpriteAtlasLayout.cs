@@ -4,14 +4,14 @@ using System.Text.RegularExpressions;
 namespace Pengu.Core.Reactions;
 
 /// <summary>
-/// The layout half of Sources/Pengu/Render/SpriteAtlas.swift: one premultiplied RGBA atlas of 8 x 6 cells of 128 px,
+/// The layout half of Sources/Pengu/Render/SpriteAtlas.swift: one premultiplied RGBA atlas of 8 x 14 cells of 128 px,
 /// cell index = SpriteKind raw value, each artwork filling a centred "content rect" whose aspect (w/h) comes from the
 /// SVG viewBox in Resources/sprites/&lt;kindName&gt;.svg (or the Swift procedural fallback's aspect when a file is missing).
 /// Pure: the pixels come from elsewhere (see the renderer's SpritePass).
 /// </summary>
 public sealed partial class SpriteAtlasLayout
 {
-    public const int CellPx = 128, Cols = 8, Rows = 6, Pad = 4;
+    public const int CellPx = 128, Cols = 8, Rows = 14, Pad = 4;
     public const int WidthPx = Cols * CellPx, HeightPx = Rows * CellPx;
 
     readonly double[] aspects;
@@ -65,6 +65,23 @@ public sealed partial class SpriteAtlasLayout
         SpriteKind.ConfettiRect => 0.5, SpriteKind.Streamer => 0.5, SpriteKind.Balloon => 0.8, SpriteKind.Keyboard => 1.6,
         SpriteKind.LaptopBack => 1.3, SpriteKind.PartyPopper => 0.95, SpriteKind.Banner => 2.4, SpriteKind.Spotlight => 0.67,
         SpriteKind.DiscoBall => 0.8, SpriteKind.PopText => 1.5,
+        SpriteKind.Steam => 0.8, SpriteKind.AngerMark => 1.0, SpriteKind.Flower => 0.8, SpriteKind.Bouquet => 0.85,
+        SpriteKind.ShiverLines => 0.7, SpriteKind.WindLines => 1.7, SpriteKind.Snowflake => 1.0, SpriteKind.Raindrop => 0.65,
+        SpriteKind.Firefly => 1.0, SpriteKind.ShootingStar => 1.7, SpriteKind.Footprints => 1.5, SpriteKind.Splat => 1.1,
+        SpriteKind.Puddle => 1.9, SpriteKind.Hammer => 0.7, SpriteKind.SwingArc => 1.8, SpriteKind.Shield => 0.85,
+        SpriteKind.FryingPan => 1.6, SpriteKind.Anvil => 1.3, SpriteKind.Pie => 1.5, SpriteKind.LightningBolt => 0.6,
+        SpriteKind.SpringFlower => 0.6, SpriteKind.WhoopeeCushion => 1.7, SpriteKind.FakeSpider => 1.2,
+        SpriteKind.BananaPeel => 1.4, SpriteKind.IcePatch => 1.9, SpriteKind.SnowPile => 1.6, SpriteKind.Snowball => 1.0,
+        SpriteKind.Snowman => 0.75, SpriteKind.Fish => 1.6, SpriteKind.FishBone => 1.8, SpriteKind.IceCream => 0.6,
+        SpriteKind.Mug => 1.1, SpriteKind.PicnicBasket => 1.3, SpriteKind.CameraFlash => 1.0, SpriteKind.Clock => 1.0,
+        SpriteKind.Comb => 1.9, SpriteKind.PaperPlane => 1.5, SpriteKind.Rocket => 0.5, SpriteKind.Net => 0.6,
+        SpriteKind.Blanket => 1.4, SpriteKind.Umbrella => 1.0, SpriteKind.Throne => 0.8, SpriteKind.RuleBook => 0.85,
+        SpriteKind.ShoppingBag => 0.85, SpriteKind.Ball => 1.0, SpriteKind.Stopwatch => 0.9, SpriteKind.Guitar => 0.45,
+        SpriteKind.Bee => 1.3, SpriteKind.Butterfly => 1.4, SpriteKind.Rock => 1.3, SpriteKind.ScoreCard => 0.8,
+        SpriteKind.Bug => 1.2, SpriteKind.BigScarf => 2.0, SpriteKind.ScarfLong => 2.6, SpriteKind.BlanketDrape => 2.4,
+        SpriteKind.TearDrop => 0.7, SpriteKind.BumpLump => 1.1, SpriteKind.HitStar => 1.0, SpriteKind.DustPuff => 1.5,
+        SpriteKind.SpeedLines => 1.3, SpriteKind.GloveL or SpriteKind.GloveR => 0.9, SpriteKind.HairBowProp => 1.5,
+        SpriteKind.HeartSmall => 1.0, SpriteKind.ShiverMarks => 1.7, SpriteKind.AngerVein => 1.0, SpriteKind.CreamDab => 0.9,
         _ => 1.0,
     };
 

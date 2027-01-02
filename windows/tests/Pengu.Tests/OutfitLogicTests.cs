@@ -148,13 +148,14 @@ public class OutfitLogicTests
     public void SpriteAtlasLayout_MatchesTheSwiftCells()
     {
         var l = new SpriteAtlasLayout(Path.Combine(Repo.Root, "Resources", "sprites"));
-        Assert.All(Enum.GetValues<SpriteKind>(), k => Assert.True(l.FromSvg[(int)k], $"{SpriteAtlasLayout.Name(k)}.svg"));
+        // Only the first 39 kinds have SVG artwork; the couple kinds are drawn procedurally on the Mac (fallback aspects).
+        Assert.All(Enum.GetValues<SpriteKind>().Where(k => k <= SpriteKind.PopText), k => Assert.True(l.FromSvg[(int)k], $"{SpriteAtlasLayout.Name(k)}.svg"));
         Assert.Equal(1.5, l.Aspect(SpriteKind.PopText), 9);   // viewBox 0 0 192 128
         Assert.Equal(1.0, l.Aspect(SpriteKind.Heart), 9);
         var r = l.PixelRect(SpriteKind.PopText);              // cell 38 = column 6, row 4; content 120 x 80 centred
         Assert.Equal((6 * 128 + 4.0, 4 * 128 + 24.0, 120.0, 80.0), r);
         var c = l.Cell(SpriteKind.Heart);
-        Assert.Equal((4f / 1024, 4f / 768, 124f / 1024, 124f / 768), c);
+        Assert.Equal((4f / 1024, 4f / 1792, 124f / 1024, 124f / 1792), c);
     }
 
     // ---- renders (WARP: runs anywhere) ----

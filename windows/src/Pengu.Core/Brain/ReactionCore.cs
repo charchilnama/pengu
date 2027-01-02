@@ -12,6 +12,15 @@ public enum SpriteKind
     Cake, Banner, Spotlight, DiscoBall,
     Keyboard, LaptopBack, KeyPress,
     PopText,
+    // couple scenes (round 2), appended so existing values stay put
+    Steam, AngerMark, Flower, Bouquet, ShiverLines, WindLines, Snowflake, Raindrop, Firefly, ShootingStar, Footprints, Splat, Puddle,
+    Hammer, SwingArc, Shield, FryingPan, Anvil, Pie, LightningBolt, SpringFlower, WhoopeeCushion, FakeSpider,
+    BananaPeel, IcePatch, SnowPile, Snowball, Snowman,
+    Fish, FishBone, IceCream, Mug, PicnicBasket,
+    CameraFlash, Clock, Comb, PaperPlane, Rocket, Net, Blanket, Umbrella, Throne, RuleBook, ShoppingBag, Ball,
+    Stopwatch, Guitar, Bee, Butterfly, Rock, ScoreCard, Bug, BigScarf,
+    // couple scenes v3
+    ScarfLong, BlanketDrape, TearDrop, BumpLump, HitStar, DustPuff, SpeedLines, GloveL, GloveR, HairBowProp, HeartSmall, ShiverMarks, AngerVein, CreamDab,
 }
 
 public enum SpriteAnchor { Root, Head, World }
@@ -67,6 +76,20 @@ public sealed record ReactionPose
     public double FeetRotR { get; init; }
     public double FeetLiftL { get; init; }
     public double FeetLiftR { get; init; }
+
+    // face (couple scenes). All 0 = unchanged. Brows: -1 sad, +1 angry; BrowLift raises / lowers both; the rest are 0...1.
+    public double BrowL { get; init; }
+    public double BrowR { get; init; }
+    public double BrowLift { get; init; }
+    public double Squeeze { get; init; }
+    public double LineEyes { get; init; }
+    public double Tongue { get; init; }
+    public double Tear { get; init; }
+    public double Blush { get; init; }
+    public double LidDroop { get; init; }
+    /// <summary>Couple scenes: which window is ordered in front this frame (null = no change).</summary>
+    public bool? InFront { get; init; }
+
     public IReadOnlyList<ReactionSprite> Sprites { get; init; } = [];
 
     public static readonly ReactionPose Neutral = new();
@@ -90,6 +113,54 @@ public sealed record ReactionPose
             RootScale = 1 + (RootScale - 1) * w,
             RootWidth = 1 + (RootWidth - 1) * w,
             FeetRotL = FeetRotL * w, FeetRotR = FeetRotR * w, FeetLiftL = FeetLiftL * w, FeetLiftR = FeetLiftR * w,
+            BrowL = BrowL * w, BrowR = BrowR * w, BrowLift = BrowLift * w,
+            Squeeze = Squeeze * w, LineEyes = LineEyes * w, Tongue = Tongue * w, Tear = Tear * w,
+            Blush = Blush * w, LidDroop = LidDroop * w,
+            Sprites = sprites,
+        };
+    }
+
+    /// <summary>Adds another pose fragment on top (ContactKit / BeatKit return fragments): additive channels sum,
+    /// EyeOpen / RootScale / RootWidth multiply, sprites concatenate, the last non-null InFront wins.</summary>
+    public ReactionPose Adding(ReactionPose o) => this with
+    {
+        HeadYaw = HeadYaw + o.HeadYaw, HeadPitch = HeadPitch + o.HeadPitch, HeadRoll = HeadRoll + o.HeadRoll,
+        GazeX = GazeX + o.GazeX, GazeY = GazeY + o.GazeY,
+        EyeOpen = EyeOpen * o.EyeOpen,
+        HappyEyes = BrainMath.SwiftMax(HappyEyes, o.HappyEyes),
+        BeakOpen = BeakOpen + o.BeakOpen,
+        FlipperRaiseL = FlipperRaiseL + o.FlipperRaiseL, FlipperRaiseR = FlipperRaiseR + o.FlipperRaiseR,
+        FlipperSwingL = FlipperSwingL + o.FlipperSwingL, FlipperSwingR = FlipperSwingR + o.FlipperSwingR,
+        Squash = Squash + o.Squash, BodyLean = BodyLean + o.BodyLean,
+        RootX = RootX + o.RootX, RootY = RootY + o.RootY, RootRoll = RootRoll + o.RootRoll, RootYaw = RootYaw + o.RootYaw,
+        RootScale = RootScale * o.RootScale, RootWidth = RootWidth * o.RootWidth,
+        FeetRotL = FeetRotL + o.FeetRotL, FeetRotR = FeetRotR + o.FeetRotR,
+        FeetLiftL = FeetLiftL + o.FeetLiftL, FeetLiftR = FeetLiftR + o.FeetLiftR,
+        BrowL = BrowL + o.BrowL, BrowR = BrowR + o.BrowR, BrowLift = BrowLift + o.BrowLift,
+        Squeeze = BrainMath.SwiftMax(Squeeze, o.Squeeze), LineEyes = BrainMath.SwiftMax(LineEyes, o.LineEyes),
+        Tongue = BrainMath.SwiftMax(Tongue, o.Tongue), Tear = BrainMath.SwiftMax(Tear, o.Tear),
+        Blush = BrainMath.SwiftMax(Blush, o.Blush), LidDroop = BrainMath.SwiftMax(LidDroop, o.LidDroop),
+        InFront = o.InFront ?? InFront,
+        Sprites = [.. Sprites, .. o.Sprites],
+    };
+
+    /// <summary>Left / right mirror (Swift <c>Mirrored&lt;R&gt;</c>): the partner stands on the left instead of the right.</summary>
+    public ReactionPose Mirrored()
+    {
+        var sprites = new ReactionSprite[Sprites.Count];
+        for (int i = 0; i < sprites.Length; i++)
+        {
+            var s = Sprites[i];
+            sprites[i] = s with { X = -s.X, Rotation = -s.Rotation, FlipX = !s.FlipX };
+        }
+        return this with
+        {
+            HeadYaw = -HeadYaw, HeadRoll = -HeadRoll, GazeX = -GazeX,
+            RootX = -RootX, RootRoll = -RootRoll, RootYaw = -RootYaw,
+            FlipperRaiseL = FlipperRaiseR, FlipperRaiseR = FlipperRaiseL,
+            FlipperSwingL = FlipperSwingR, FlipperSwingR = FlipperSwingL,
+            FeetRotL = FeetRotR, FeetRotR = FeetRotL, FeetLiftL = FeetLiftR, FeetLiftR = FeetLiftL,
+            BrowL = BrowR, BrowR = BrowL,
             Sprites = sprites,
         };
     }
@@ -104,6 +175,9 @@ public sealed record ReactionPose
         Squash == other.Squash && BodyLean == other.BodyLean && RootX == other.RootX && RootY == other.RootY &&
         RootRoll == other.RootRoll && RootYaw == other.RootYaw && RootScale == other.RootScale && RootWidth == other.RootWidth &&
         FeetRotL == other.FeetRotL && FeetRotR == other.FeetRotR && FeetLiftL == other.FeetLiftL && FeetLiftR == other.FeetLiftR &&
+        BrowL == other.BrowL && BrowR == other.BrowR && BrowLift == other.BrowLift && Squeeze == other.Squeeze &&
+        LineEyes == other.LineEyes && Tongue == other.Tongue && Tear == other.Tear && Blush == other.Blush &&
+        LidDroop == other.LidDroop && InFront == other.InFront &&
         Sprites.SequenceEqual(other.Sprites);
 
     public override int GetHashCode() => HashCode.Combine(HeadYaw, HeadPitch, Squash, RootX, RootY, Sprites.Count);

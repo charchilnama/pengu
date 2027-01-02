@@ -6,6 +6,11 @@ namespace Pengu.Core.Reactions;
 /// </summary>
 internal sealed class PoseBuilder
 {
+    public PoseBuilder() { }
+
+    /// <summary>Start from a pose (Swift <c>var p = ContactKit.x(a)</c>).</summary>
+    public PoseBuilder(ReactionPose from) { Set(from); }
+
     public double HeadYaw, HeadPitch, HeadRoll;
     public double GazeX, GazeY;
     public double EyeOpen = 1.0;
@@ -13,8 +18,29 @@ internal sealed class PoseBuilder
     public double BeakOpen;
     public double FlipperRaiseL, FlipperRaiseR, FlipperSwingL, FlipperSwingR;
     public double Squash, BodyLean, RootX, RootY, RootRoll, RootYaw;
+    public double RootScale = 1.0, RootWidth = 1.0;
     public double FeetRotL, FeetRotR, FeetLiftL, FeetLiftR;
+    public double BrowL, BrowR, BrowLift;
+    public double Squeeze, LineEyes, Tongue, Tear, Blush, LidDroop;
+    public bool? InFront;
     public List<ReactionSprite> Sprites = [];
+
+    /// <summary>Swift <c>p = p.adding(fragment)</c> in place.</summary>
+    public void Add(ReactionPose o) => Set(ToPose().Adding(o));
+
+    void Set(ReactionPose p)
+    {
+        HeadYaw = p.HeadYaw; HeadPitch = p.HeadPitch; HeadRoll = p.HeadRoll;
+        GazeX = p.GazeX; GazeY = p.GazeY; EyeOpen = p.EyeOpen; HappyEyes = p.HappyEyes; BeakOpen = p.BeakOpen;
+        FlipperRaiseL = p.FlipperRaiseL; FlipperRaiseR = p.FlipperRaiseR; FlipperSwingL = p.FlipperSwingL; FlipperSwingR = p.FlipperSwingR;
+        Squash = p.Squash; BodyLean = p.BodyLean; RootX = p.RootX; RootY = p.RootY; RootRoll = p.RootRoll; RootYaw = p.RootYaw;
+        RootScale = p.RootScale; RootWidth = p.RootWidth;
+        FeetRotL = p.FeetRotL; FeetRotR = p.FeetRotR; FeetLiftL = p.FeetLiftL; FeetLiftR = p.FeetLiftR;
+        BrowL = p.BrowL; BrowR = p.BrowR; BrowLift = p.BrowLift;
+        Squeeze = p.Squeeze; LineEyes = p.LineEyes; Tongue = p.Tongue; Tear = p.Tear; Blush = p.Blush; LidDroop = p.LidDroop;
+        InFront = p.InFront;
+        Sprites = [.. p.Sprites];
+    }
 
     public ReactionPose ToPose() => new()
     {
@@ -23,6 +49,10 @@ internal sealed class PoseBuilder
         FlipperRaiseL = FlipperRaiseL, FlipperRaiseR = FlipperRaiseR, FlipperSwingL = FlipperSwingL, FlipperSwingR = FlipperSwingR,
         Squash = Squash, BodyLean = BodyLean, RootX = RootX, RootY = RootY, RootRoll = RootRoll, RootYaw = RootYaw,
         FeetRotL = FeetRotL, FeetRotR = FeetRotR, FeetLiftL = FeetLiftL, FeetLiftR = FeetLiftR,
+        RootScale = RootScale, RootWidth = RootWidth,
+        BrowL = BrowL, BrowR = BrowR, BrowLift = BrowLift,
+        Squeeze = Squeeze, LineEyes = LineEyes, Tongue = Tongue, Tear = Tear, Blush = Blush, LidDroop = LidDroop,
+        InFront = InFront,
         Sprites = Sprites.ToArray(),
     };
 }

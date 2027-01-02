@@ -21,5 +21,6 @@ public sealed class ReactionCatalog : IReactionCatalog
         ReactionClip.Of<SurprisedReaction>(),
     ];
 
-    public ReactionClip? Named(string name) => All.FirstOrDefault(c => c.Name == name);
+    /// <summary>The menu clips first, then the couple clips (which are not in <see cref="All"/>).</summary>
+    public ReactionClip? Named(string name) => All.FirstOrDefault(c => c.Name == name) ?? CoupleClips.Named(name);
 }
