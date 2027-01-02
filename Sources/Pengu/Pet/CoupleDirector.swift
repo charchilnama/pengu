@@ -43,6 +43,8 @@ final class CoupleDirector {
         var comfort = false
         var brief = false
         var visitor: CoupleRole?
+        /// Just one throw, no greeting.
+        var tossOnly = false
         /// Rotate the host's screen to this angle instead of playing scenes.
         var turn: (display: CGDirectDisplayID, degrees: Int)?
     }
@@ -162,6 +164,37 @@ final class CoupleDirector {
         pendingComfort = (now + delay, now + delay + 20)
     }
 
+    // MARK: Throwing
+
+    private var lastThrown: String?
+    /// True from the moment she launches him until the step ends: his flight is not an interruption.
+    private var launched = false
+
+    /// Her next throw: usually an object, now and then him.
+    private func throwStep(himAllowed: Bool = true) -> CoupleStepKind {
+        if himAllowed, Double.random(in: 0..<1) < 0.22 { return .launch(gap: 60) }
+        let t = ThrowClips.random(avoid: lastThrown)
+        lastThrown = t.item
+        return .toss(her: t.her, him: t.him, gap: CGFloat(ThrowKit.gap))
+    }
+
+    /// A throw asked for by hand that has not happened yet; dropped after this time.
+    private var throwWantedUntil = 0.0
+
+    /// "Throw now" (menu, Couple page). If they are busy (mid-visit, a card open, still hopping about) it happens as soon as they can.
+    func throwNow() {
+        throwWantedUntil = CACurrentMediaTime() + 30
+        if !isVisiting { startThrowVisit() }
+    }
+
+    /// A short visit with one throw.
+    private func startThrowVisit() {
+        var p = Plan(slots: [])
+        p.tossOnly = true
+        p.visitor = .her
+        if begin(p, force: true) { throwWantedUntil = 0 }
+    }
+
     // MARK: Screen turn
 
     private var screenTurnedAt = -Double.infinity
@@ -234,6 +267,7 @@ final class CoupleDirector {
         if mood.anger != before, now - lastMoodSave > 20 { saveMood() }
 
         if case .idle = phase {
+            if now < throwWantedUntil { startThrowVisit(); return }
             if let c = pendingComfort {
                 if now > c.until { pendingComfort = nil }
                 else if now >= c.at, begin(Plan(slots: [.scene], comfort: true, visitor: .him), force: false) { pendingComfort = nil }
@@ -248,7 +282,7 @@ final class CoupleDirector {
         _ = (a, b)
 
         if case .recover = phase { recover(v, vs, h); return }
-        if vs.interrupted || hs.interrupted { startRecover(); return }
+        if (vs.interrupted && !(launched && vs.flying)) || (hs.interrupted && !(launched && hs.flying)) { startRecover(); return }
         if now - visitStart > 600 { startRecover(); return }
 
         switch phase {
@@ -392,9 +426,13 @@ final class CoupleDirector {
         switch stage {
         case .greeting:
             stage = .slots
+            if plan.tossOnly { queue = [throwStep()]; return }
             let g = CoupleLogic.pickGreeting(CoupleEpisodes.all, roll: Double.random(in: 0..<1))
             if plan.comfort { queue = [.play(base: "couple-worried", seconds: 2.0)] }
             else { queue = g?.steps ?? [.play(base: CoupleLogic.meetClip, seconds: 2.6)] }
+            if primary?.coupleThrows == true, !plan.comfort, !plan.brief, plan.forced == nil {
+                queue.append(throwStep(himAllowed: primary?.coupleCardOpen != true))
+            }
             currentSceneID = g?.id
         case .slots:
             if slots.isEmpty { stage = .goodbye; refill(); return }
@@ -440,6 +478,7 @@ final class CoupleDirector {
     private func run(_ v: PetController, _ h: PetController, _ vs: PetController.CoupleSnapshot, _ hs: PetController.CoupleSnapshot, _ now: Double) {
         applyOrder(v, h)
         if cur == nil {
+            if now < throwWantedUntil { queue.insert(throwStep(), at: 0); throwWantedUntil = 0 }
             var tries = 0
             while queue.isEmpty {
                 tries += 1
@@ -465,6 +504,30 @@ final class CoupleDirector {
                 s.end = now + (startPlay(base, v, h) ? seconds + 0.25 : 0.4)
             }
             done = done || (s.playing && now >= s.end)
+        case .toss(let her, let him, _):
+            if !s.playing, now - s.start > 0.4, !vs.walking, !hs.walking || now - s.start > 4 {
+                s.playing = true
+                faceEachOther(v, h)
+                playPair(her: her, him: him, v, h)
+                s.end = now + ThrowKit.duration + 0.25
+            }
+            done = done || (s.playing && now >= s.end)
+        case .launch:
+            if !s.playing, now - s.start > 0.4, !vs.walking, !hs.walking || now - s.start > 4 {
+                s.playing = true
+                faceEachOther(v, h)
+                playPair(her: ThrowHimHer.name, him: ThrowHimHim.name, v, h)
+                s.lastIssue = now
+                s.end = now + ThrowHimHer.duration
+            }
+            if s.playing, s.mover == nil, now - s.lastIssue >= ThrowHimHer.launchAt {
+                let him = pet(.him, v, h), her = pet(.her, v, h)
+                let away: CGFloat = him.coupleCurrentX >= her.coupleCurrentX ? 1 : -1
+                launched = true
+                s.mover = .him
+                him.coupleLaunch(vx: away * .random(in: 380...680), vy: .random(in: 480...760))
+            }
+            done = done || (s.mover != nil && now >= s.end && !(pet(.him, v, h).coupleSnapshot?.flying ?? false))
         case .walkTogether:
             done = done || (now - s.start > 0.3 && !vs.walking && !hs.walking)
         case .chase(let chaser, _):
@@ -500,6 +563,16 @@ final class CoupleDirector {
         return played
     }
 
+    /// Each one plays their own named clip, mirrored when the partner stands on the left.
+    private func playPair(her: String, him: String, _ v: PetController, _ h: PetController) {
+        for p in [v, h] {
+            let other = p === v ? h : v
+            let base = p.coupleRole == .her ? her : him
+            let name = CoupleLogic.clipName(base, partnerOnRight: other.coupleCurrentX > p.coupleCurrentX)
+            p.couplePlay(ReactionCatalog.named(name) != nil ? name : base)
+        }
+    }
+
     /// Per-beat window order: a clip's `inFront` flag puts its penguin's window above the partner's (same rule as the previews).
     private func applyOrder(_ v: PetController, _ h: PetController) {
         guard let him = v.coupleRole == .him ? v : (h.coupleRole == .him ? h : nil), let her = him === v ? h : v as PetController? else { return }
@@ -509,6 +582,7 @@ final class CoupleDirector {
     }
 
     private func endStep(_ kind: CoupleStepKind, _ v: PetController, _ h: PetController) {
+        launched = false
         switch kind {
         case .chase, .follow:
             v.coupleStop(); h.coupleStop()
@@ -527,7 +601,7 @@ final class CoupleDirector {
         case .play(let base, let seconds):
             faceEachOther(v, h)
             s.end = now + (startPlay(base, v, h) ? seconds + 0.25 : 0.4)
-        case .playAt(_, _, let gap):
+        case .playAt(_, _, let gap), .toss(_, _, let gap), .launch(let gap):
             let pair = [v, h].sorted { $0.coupleCurrentX < $1.coupleCurrentX }
             let mid = (pair[0].coupleCurrentX + pair[1].coupleCurrentX) / 2
             var l = mid - gap / 2, r = mid + gap / 2
@@ -707,6 +781,7 @@ final class CoupleDirector {
         visitor?.coupleEnd()
         host?.coupleEnd()
         visitor = nil; host = nil
+        launched = false
         queue = []; cur = nil; slots = []
         goodbyeQueued = false
         currentSceneID = nil

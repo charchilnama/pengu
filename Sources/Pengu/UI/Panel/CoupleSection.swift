@@ -39,6 +39,8 @@ struct CoupleSection: View {
                 }
                 Toggle("Hammer scenes (cartoon slapstick: she chases him with a giant hammer, he always bounces back)",
                        isOn: Binding(get: { pet.coupleHammer }, set: { pet.coupleHammer = $0 }))
+                Toggle("She throws things at him (and sometimes him)", isOn: Binding(get: { pet.coupleThrows }, set: { pet.coupleThrows = $0 }))
+                Button("Throw now") { CoupleDirector.shared.throwNow() }.disabled(!pet.isCoupled)
                 HStack {
                     Text("Names")
                     TextField("Him", text: $nameHim).textFieldStyle(.roundedBorder).frame(width: 110)

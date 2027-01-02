@@ -17,6 +17,7 @@ ap = argparse.ArgumentParser(usage="couple_gif.py <tag> <base> [gap_px] [--gap N
 ap.add_argument("tag"); ap.add_argument("base"); ap.add_argument("gap_pos", nargs="?", type=int)
 ap.add_argument("--gap", type=int); ap.add_argument("--front", choices=["him", "her", "auto"], default="her")
 ap.add_argument("--frames", type=int, default=0); ap.add_argument("--metrics", action="store_true")
+ap.add_argument("--clips", help="him,her clip names when they do not follow <base>-him / <base>-her")
 a = ap.parse_args()
 tag, base = a.tag, a.base
 gap = a.gap if a.gap is not None else (a.gap_pos if a.gap_pos is not None else 150)
@@ -38,6 +39,12 @@ def render(clip, who):
 
 tried = []
 def pick(suffix, mirror):
+    if a.clips:
+        n = a.clips.split(",")[1 if mirror else 0]
+        for c in ([n + "-l", n] if mirror else [n]):
+            got = render(c, "HER" if mirror else "HIM")
+            if got: return got + (c,)
+        sys.exit(f"couple_gif: no clip {n}")
     cands = ([f"{base}-{suffix}-l", f"{base}-{suffix}"] if mirror else [f"{base}-{suffix}"]) + ([f"{base}-l", base] if mirror else [base])
     for c in cands:
         got = render(c, "HER" if mirror else "HIM"); tried.append(c)

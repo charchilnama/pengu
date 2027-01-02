@@ -15,6 +15,10 @@ typealias CoupleAnger = Double
 enum CoupleStepKind: Equatable, Sendable {
     /// Both play their clip for `seconds` (the step waits that long, plus a short settle).
     case play(base: String, seconds: Double)
+    /// She throws something: like `.playAt`, but with an explicit clip for each of them.
+    case toss(her: String, him: String, gap: CGFloat)
+    /// She grabs him and throws him across the floor (real flight physics).
+    case launch(gap: CGFloat)
     /// Both walk the same way at the same speed (`distance` design pt).
     case walkTogether(distance: CGFloat)
     /// Like `.play`, but first walks both pets to `gap` design pt between the window origins (the scene was authored for that

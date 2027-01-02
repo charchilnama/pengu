@@ -38,6 +38,7 @@ enum CoupleClips {
         + FaceLabClips.all + ContactLabClips.all
         + [ScreenTurnPushReaction.self, Mirrored<ScreenTurnPushReaction>.self,
            ScreenTurnWatchReaction.self, Mirrored<ScreenTurnWatchReaction>.self]
+        + ThrowClips.all
 }
 
 private func miniHeart(_ x: Double, _ y: Double, _ size: Double, _ alpha: Double, rot: Double = 0) -> ReactionSprite {

@@ -3,6 +3,13 @@
 Newest first. `scripts/release.sh` publishes the section matching `MARKETING_VERSION` in `project.yml`
 as the release notes, so every release needs a `## [x.y.z]` heading here.
 
+## [0.3.0] - 2027-01-02
+
+- She throws things at him: snowball, pie, fish, frying pan, ball, bouquet or anvil, thrown overhand, as a lob or with a spin. He gets hit, splattered, ducks or catches it. Now and then she throws him instead.
+- Thrown things follow real gravity: they bounce off him, bounce and roll on the floor, and a snowball bursts. Heavier things knock him back harder.
+- "Throw Something!" in the menu, and a switch and "Throw now" button on the Couple page.
+- Hopping over each other now has a landing wobble, dust and a random extra.
+
 ## [0.2.3] - 2027-01-02
 
 - Turn Screen is much quicker: the penguin runs, shoves the nearest edge, done.

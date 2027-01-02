@@ -15,6 +15,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let releaseItem = NSMenuItem()
     private let releaseSeparator = NSMenuItem.separator()
     private let turnItem = NSMenuItem()
+    private let throwItem = NSMenuItem()
 
     override init() {
         super.init()
@@ -37,7 +38,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let quit = NSMenuItem(title: "Quit Pengu", action: #selector(quit), keyEquivalent: "q")
 
         for item in [panelItem, showItem, sleepItem, agentsItem, chatItem, recapItem, updateItem, releaseItem, quit] { item.target = self }
-        menu.items = [panelItem, .separator(), showItem, sleepItem, turnItem, .separator(), agentsItem, chatItem, recapItem, updateItem, releaseItem, releaseSeparator, quit]
+        menu.items = [panelItem, .separator(), showItem, sleepItem, turnItem, throwItem, .separator(), agentsItem, chatItem, recapItem, updateItem, releaseItem, releaseSeparator, quit]
         menu.delegate = self
         statusItem.menu = menu
         refresh()
@@ -56,6 +57,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if case .available(let m) = UpdateChecker.shared.status { updateItem.title = "Update to \(m.version)…" }
         else { updateItem.title = "Check for Updates…" }
         refreshTurnMenu()
+        throwItem.title = "Throw Something!"
+        throwItem.action = #selector(throwSomething); throwItem.target = self
+        throwItem.isHidden = !pet.isCoupled
         // SHORTCUTS: show the recorded keys on the menu items (display only; Shortcuts/ShortcutManager.swift).
         let sc = ShortcutManager.shared
         sc.decorate(panelItem, .openPanel, fallback: ","); sc.decorate(showItem, .toggleVisible); sc.decorate(chatItem, .openChat)
@@ -94,6 +98,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         guard let v = sender.representedObject as? [Int], v.count == 2 else { return }
         CoupleDirector.shared.turnScreen(CGDirectDisplayID(v[0]), to: v[1])
     }
+
+    @objc private func throwSomething() { CoupleDirector.shared.throwNow() }
 
     @objc private func openPanel() { PanelWindowController.shared.show() }
 

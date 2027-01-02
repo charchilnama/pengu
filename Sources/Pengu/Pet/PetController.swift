@@ -389,6 +389,20 @@ final class PetController {
         var interrupted: Bool
         var walking: Bool
         var traveling: Bool
+        var flying = false
+    }
+
+    private var isFlying: Bool { if case .flying = mode { return true } else { return false } }
+
+    /// She threw this one: a real throw (bounces, wall splat), velocity in design points per second.
+    func coupleLaunch(vx: CGFloat, vy: CGFloat) {
+        guard let s = screen else { return }
+        mode = .flying(FlightState(x: x, y: y, velocity: CGVector(dx: vx * sc, dy: vy * sc), bounds: flightBounds(s), scale: sc))
+    }
+
+    var coupleThrows: Bool {
+        get { defaults.object(forKey: "pengu.couple.throws") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "pengu.couple.throws") }
     }
 
     var coupleSnapshot: CoupleSnapshot? {
@@ -408,7 +422,7 @@ final class PetController {
         if cardOpen || !isVisible || suspended { interrupted = true; ready = false }
         if brain?.wantsToStayStill == true && !coupleControlled { ready = false }
         return CoupleSnapshot(x: x, display: Self.displayID(s), home: homeDisplay, range: range(s), panelWidth: panelSize.width,
-                              ready: ready, interrupted: interrupted, walking: walking, traveling: traveling)
+                              ready: ready, interrupted: interrupted, walking: walking, traveling: traveling, flying: isFlying)
     }
 
     var coupleWalkSpeed: CGFloat { 48 * sc }
@@ -716,6 +730,7 @@ final class PetController {
         if beyond > panelSize.width * 0.5, range(scr).contains(landing) {
             mode = .leaping(start: now, from: x, to: landing, target: target, speed: speed, directed: directed)
             if let a = panel, let b = other.panel { a.order(.above, relativeTo: b.windowNumber) }
+            brain?.handle(.react("leap-\(Int.random(in: 0..<4))"))
         } else if !directed, beyond > -near {
             mode = pause(now)
         }
@@ -1008,7 +1023,7 @@ final class PetController {
                 }
             }
             if fs.phase == .settled {
-                mode = pause(now)
+                mode = coupleControlled ? .directed : pause(now)
                 save()
             } else {
                 mode = .flying(fs)

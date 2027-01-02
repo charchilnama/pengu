@@ -75,6 +75,9 @@ final class CoupleStage: ObservableObject {
                 await nap(seconds)
                 him.sitting = false; her.sitting = false
             case .playAt: break
+            case .toss, .launch:
+                caption = "\(ep.title): on the desktop only"
+                await nap(0.4)
             case .walkTogether, .chase, .follow, .leaveAlone, .regroup:
                 caption = "\(ep.title): walks on the desktop only"
                 await nap(0.4)
