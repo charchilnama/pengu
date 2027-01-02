@@ -41,3 +41,8 @@ for (name, make) in files {
     do { try JSONWriter.write(j, to: outDir.appendingPathComponent(name)) } catch { fail("cannot write \(name): \(error)") }
     print("wrote \(name)")
 }
+
+// The baked sprite atlas lives next to the spec folder: windows/assets/atlas.png.
+SpriteAtlas.configure(folder: outDir.absoluteURL.appendingPathComponent("../../Resources/sprites").standardizedFileURL)
+exportAtlas(to: outDir.deletingLastPathComponent().appendingPathComponent("assets/atlas.png"))
+print("wrote assets/atlas.png")

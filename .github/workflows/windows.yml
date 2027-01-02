@@ -1,0 +1,59 @@
+name: windows
+
+on:
+  push:
+    branches: ['windows-**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tests
+        run: dotnet test --project tests/Pengu.Tests/Pengu.Tests.csproj -c Release
+
+      - name: Render images (no GPU, WARP)
+        run: dotnet run --project tools/Pengu.RenderCli -c Release -- --warp --all --out out/render
+
+      - name: Hook helper (Native AOT)
+        shell: powershell
+        run: ./tools/publish-hook.ps1 -Ship
+
+      - name: Publish app
+        run: |
+          dotnet publish src/Pengu.Pet/Pengu.Pet.csproj -c Release -r win-x64 -p:PenguShip=true -p:DebugType=embedded -o out/publish
+          Copy-Item src/Pengu.Hook/bin/aot/pengu-hook.exe out/publish
+
+      # Unsigned installer for hand testing. The signed update manifest is only made on the release laptop.
+      - name: Installer
+        run: |
+          dotnet tool restore
+          [xml]$p = Get-Content src/Pengu.Pet/Pengu.Pet.csproj
+          $v = @($p.Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          if (-not $v) { $v = '0.0.1' }
+          dotnet vpk pack --skip-updates --runtime win-x64 --packId PenguApp --packVersion "$v" --packTitle Pengu --packAuthors charchilnama --packDir out/publish --mainExe Pengu.Pet.exe --icon src/Pengu.Pet/Assets/Pengu.ico --delta None --noPortable --shortcuts StartMenuRoot --outputDir out/installer
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pengu-windows
+          path: |
+            windows/out/render
+            windows/out/installer/*Setup.exe
+          if-no-files-found: warn

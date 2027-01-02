@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The tests that need only Pengu.Core, so they run on any OS (the Mac too). Windows-only tests stay in Pengu.Tests. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Pengu.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="[4.0.3]" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="[4.0.1]" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[18.12.0]" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Pengu.Core\Pengu.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shared with Pengu.Tests (compiled into both). -->
+    <Compile Include="..\Pengu.Tests\Golden\*.cs" LinkBase="Golden" />
+    <Compile Include="..\Pengu.Tests\CoreTests.cs;..\Pengu.Tests\BeatTests.cs;..\Pengu.Tests\BrainTests.cs;..\Pengu.Tests\BrainMusicTests.cs;..\Pengu.Tests\DragThrowTests.cs;..\Pengu.Tests\FallScenesTests.cs;..\Pengu.Tests\GrooveTests.cs;..\Pengu.Tests\RecapTests.cs;..\Pengu.Tests\ReleaseFeedTests.cs;..\Pengu.Tests\ShortcutTests.cs;..\Pengu.Tests\UpdateLogicTests.cs;..\Pengu.Tests\CgContextTests.cs" />
+  </ItemGroup>
+</Project>

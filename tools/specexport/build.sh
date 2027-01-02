@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 S=../../Sources/Pengu
 swiftc -O -swift-version 5 \
-  main.swift Json.swift ExportParams.swift ExportReactions.swift ExportPet.swift ExportMisc.swift \
+  main.swift Json.swift ExportParams.swift ExportReactions.swift ExportPet.swift ExportMisc.swift ExportAtlas.swift \
   $S/Render/*.swift \
   $S/Pet/PetTypes.swift $S/Pet/PetGeometry.swift $S/Pet/PetLogic.swift $S/Pet/PetFlight.swift \
   $S/Brain/BrainMath.swift $S/Brain/SitCarry.swift $S/Brain/Reactions/*.swift \
