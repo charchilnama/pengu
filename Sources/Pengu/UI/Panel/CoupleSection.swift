@@ -11,6 +11,8 @@ struct CoupleSection: View {
             PanelGroup {
                 Label("Couple", systemImage: "heart").font(.system(size: 13, weight: .semibold))
                 Toggle("Couple mode (he and she visit each other and do couple things)", isOn: Binding(get: { pet.coupleEnabled }, set: { pet.coupleEnabled = $0 }))
+                Toggle("Show both penguins when there is only one screen", isOn: Binding(get: { pet.coupleSingleScreen }, set: { pet.coupleSingleScreen = $0 }))
+                    .disabled(!pet.coupleEnabled)
                 HStack {
                     Text("Visits")
                     Picker("", selection: Binding(get: { pet.coupleFrequency }, set: { pet.coupleFrequency = $0 })) {
@@ -47,7 +49,7 @@ struct CoupleSection: View {
                 }
                 Text(pet.isCoupled
                      ? "He wears a bow tie (instead of a neck item), she wears a hair bow (instead of a head item). Your other Wardrobe items stay on both."
-                     : "Needs two screens, \"A penguin on every screen\" and couple mode on.")
+                     : "Needs couple mode, and either two screens or \"both penguins\" on for one screen.")
                     .font(.system(size: 11.5)).foregroundStyle(.tertiary)
             }
         }

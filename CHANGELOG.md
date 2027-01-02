@@ -3,6 +3,12 @@
 Newest first. `scripts/release.sh` publishes the section matching `MARKETING_VERSION` in `project.yml`
 as the release notes, so every release needs a `## [x.y.z]` heading here.
 
+## [0.2.2] - 2027-01-02
+
+- Runs on Intel Macs as well as Apple Silicon (macOS 15 or later).
+- Couple mode can be switched on with a single screen: Couple page > "Show both penguins when there is only one screen".
+- With both penguins on one screen, Turn Screen has one of them walk over and shove it.
+
 ## [0.2.1] - 2027-01-02
 
 - Pengu now tells you when a new version is out: a bubble above the penguin (once per version) and "Update to x.y.z" in the menu. Installing is still your click.

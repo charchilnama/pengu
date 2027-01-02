@@ -175,6 +175,10 @@ final class PetController {
         guard isPrimary, panel != nil else { return }
         if !CoupleDirector.shared.isTurningScreen { CoupleDirector.shared.abortVisit() }
         let screens = NSScreen.screens
+        if coupleOnOneScreen, screens.count == 1, let only = screens.first, let id = Self.displayID(only) {
+            pairOnOneScreen(only, id: id)
+            return
+        }
         guard perScreenEnabled, screens.count > 1 else {
             companions.forEach { $0.shutdown() }
             companions = []
@@ -205,6 +209,31 @@ final class PetController {
             companions.append(c)
         }
         applyCoupleSettings()
+    }
+
+    /// One screen with "both penguins on one screen" on: exactly one companion, on the same display as the primary.
+    private func pairOnOneScreen(_ s: NSScreen, id: CGDirectDisplayID) {
+        lockedDisplay = id
+        homeDisplay = id
+        screen = s
+        if companions.count != 1 || companions.first?.homeDisplay != id {
+            companions.forEach { $0.shutdown() }
+            let c = PetController(isPrimary: false)
+            c.keySuffix = ".\(id)"
+            c.start(on: s)
+            companions = [c]
+            c.standApart(from: x)
+        }
+        applyCoupleSettings()
+    }
+
+    /// Moves aside when it would start on top of the other penguin.
+    private func standApart(from other: CGFloat) {
+        guard let s = screen, abs(x - other) < panelSize.width else { return }
+        let r = range(s)
+        let right = other + panelSize.width * 1.5
+        x = right <= r.upperBound ? right : PetLogic.clamp(other - panelSize.width * 1.5, to: r)
+        panel?.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
     private func shutdown() {
@@ -263,6 +292,12 @@ final class PetController {
         get { defaults.object(forKey: "pengu.couple") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "pengu.couple"); reconcileScreens() }
     }
+    /// Opt-in: both penguins even with a single screen (default off).
+    var coupleSingleScreen: Bool {
+        get { defaults.bool(forKey: "pengu.couple.singleScreen") }
+        set { defaults.set(newValue, forKey: "pengu.couple.singleScreen"); reconcileScreens() }
+    }
+    private var coupleOnOneScreen: Bool { coupleEnabled && coupleSingleScreen }
     var coupleFrequency: CoupleFrequency {
         get { (defaults.string(forKey: "pengu.couple.freq")).flatMap(CoupleFrequency.init(rawValue:)) ?? .normal }
         set { defaults.set(newValue.rawValue, forKey: "pengu.couple.freq"); CoupleDirector.shared.rescheduleNext() }

@@ -55,10 +55,12 @@ TMP="${TMPDIR:-/tmp}"
 SIGN="$TMP/pengu-releasesign"
 swiftc -O -swift-version 6 -o "$SIGN" tools/releasesign/main.swift Sources/Pengu/Update/UpdateLogic.swift
 
+BUILT=0
 if [ -z "$APP" ]; then
+  BUILT=1
   command -v xcodegen >/dev/null || die "xcodegen not found"
   xcodegen generate >/dev/null
-  xcodebuild -project Pengu.xcodeproj -scheme Pengu -configuration Release -derivedDataPath build/release-dd build >"$TMP/pengu-release-build.log" 2>&1 \
+  xcodebuild -project Pengu.xcodeproj -scheme Pengu -configuration Release -derivedDataPath build/release-dd ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build >"$TMP/pengu-release-build.log" 2>&1 \
     || { tail -30 "$TMP/pengu-release-build.log" >&2; die "xcodebuild failed (log: $TMP/pengu-release-build.log)"; }
   APP="build/release-dd/Build/Products/Release/Pengu.app"
 fi
@@ -69,6 +71,11 @@ PLIST="$APP/Contents/Info.plist"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")" = "$BUILD" ] || die "app build differs from $BUILD"
 /usr/libexec/PlistBuddy -c 'Print :PenguUpdatePublicKey' "$PLIST" >/dev/null 2>&1 || die "app has no PenguUpdatePublicKey"
 codesign --verify --deep --strict "$APP" || die "app signature does not verify"
+if [ "$BUILT" = 1 ]; then
+  for bin in "$APP/Contents/MacOS/Pengu" "$APP/Contents/MacOS/pengu-hook"; do
+    lipo "$bin" -verify_arch arm64 x86_64 || die "$(basename "$bin") is not universal (arm64 + x86_64)"
+  done
+fi
 PUB="$("$SIGN" pubkey "$KEY")"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :PenguUpdatePublicKey' "$PLIST")" = "$PUB" ] || die "the key in the app is not the public half of $KEY"
 MINOS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PLIST" 2>/dev/null || echo 15.0)"

@@ -153,7 +153,7 @@ struct CoupleHomeCard: View {
                 }
             } else {
                 Text(pet.coupleEnabled
-                     ? "Connect a second screen with \"A penguin on every screen\" on to see the couple here."
+                     ? "Connect a second screen, or turn on both penguins for one screen in the Couple settings."
                      : "Couple mode is off. Turn it on in the Couple settings.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             }

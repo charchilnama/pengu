@@ -99,7 +99,7 @@ struct CoupleStatusCard: View {
         switch a { case ..<0.25: "distant"; case ..<0.5: "friendly"; case ..<0.8: "close"; default: "in love" }
     }
     static func visitText(coupled: Bool, seconds: Double) -> String {
-        guard coupled else { return "Not paired (needs two screens, \"A penguin on every screen\" and couple mode on)" }
+        guard coupled else { return "Not paired (needs couple mode, and two screens or both penguins on one screen)" }
         guard seconds > 0 else { return "Visiting now" }
         let s = Int(seconds.rounded(.up))
         return s >= 60 ? "Next visit in \(s / 60)m \(s % 60)s" : "Next visit in \(s)s"

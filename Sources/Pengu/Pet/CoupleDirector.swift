@@ -13,6 +13,8 @@ final class CoupleDirector {
     private enum Phase {
         case idle
         case toEdge, crossing, approach
+        /// One screen: the visitor just strolls away again.
+        case parting
         /// Side by side on the host's screen: the step queue runs.
         case running
         /// Screen turn: walking to the far wall, then shoving it.
@@ -253,14 +255,9 @@ final class CoupleDirector {
             if !vs.walking, now - phaseStart > 0.3 { cross(v, h, vs, hs) }
         case .crossing:
             if now - phaseStart > 40 { startRecover(); return }
-            if !vs.traveling, now - phaseStart > 0.3 {
-                if plan.turn != nil {
-                    h.coupleFace(outDir)
-                    v.coupleFace(outDir)
-                    v.coupleWalk(toX: outDir > 0 ? hs.range.upperBound : hs.range.lowerBound, speedFactor: 1.6)
-                    go(.toWall)
-                } else { approach(v, h, hs) }
-            }
+            if !vs.traveling, now - phaseStart > 0.3 { arrive(v, h, hs) }
+        case .parting:
+            if now - phaseStart > 40 || (!vs.walking && now - phaseStart > 0.3) { completeVisit() }
         case .toWall:
             if now - phaseStart > 60 { startRecover(); return }
             if !vs.walking, now - phaseStart > 0.3 {
@@ -303,8 +300,9 @@ final class CoupleDirector {
     private func begin(_ p: Plan, force: Bool) -> Bool {
         guard !isVisiting, let a = primary, let b = partner, a.coupleEnabled,
               let sa = a.coupleSnapshot, let sb = b.coupleSnapshot, sa.ready, sb.ready,
-              let da = sa.display, let db = sb.display, da != db, sa.home == da, sb.home == db,
+              let da = sa.display, let db = sb.display, sa.home == da, sb.home == db,
               p.turn == nil || p.turn?.display == da || p.turn?.display == db,
+              da != db || a.coupleSingleScreen,
               a.coupleRole != nil, b.coupleRole != nil,
               let scrA = PetController.screen(forDisplay: da), let scrB = PetController.screen(forDisplay: db) else { return false }
         var v = Bool.random() ? a : b
@@ -312,7 +310,9 @@ final class CoupleDirector {
         if let t = p.turn { v = da == t.display ? b : a }   // the one from the other screen does the pushing
         let h = v === a ? b : a
         let vScr = v === a ? scrA : scrB, hScr = v === a ? scrB : scrA
-        outDir = hScr.frame.midX >= vScr.frame.midX ? 1 : -1
+        let sameScreen = da == db
+        let vx = (v === a ? sa : sb).x, hx = (v === a ? sb : sa).x
+        outDir = (sameScreen ? hx >= vx : hScr.frame.midX >= vScr.frame.midX) ? 1 : -1
         visitor = v; host = h
         plan = p
         slots = p.slots
@@ -327,8 +327,13 @@ final class CoupleDirector {
         h.coupleFace(-outDir)
         guard let vs = v.coupleSnapshot else { finish(); return false }
         v.coupleFace(outDir)
-        v.coupleWalk(toX: outDir > 0 ? vs.range.upperBound : vs.range.lowerBound)
-        go(.toEdge)
+        if sameScreen {   // nothing to cross
+            guard let hs = h.coupleSnapshot else { finish(); return false }
+            arrive(v, h, hs)
+        } else {
+            v.coupleWalk(toX: outDir > 0 ? vs.range.upperBound : vs.range.lowerBound)
+            go(.toEdge)
+        }
         return true
     }
 
@@ -337,6 +342,15 @@ final class CoupleDirector {
         let tx = outDir > 0 ? hs.range.lowerBound : hs.range.upperBound
         v.coupleTravel(to: hScr, x: tx)
         go(.crossing)
+    }
+
+    /// The visitor is on the host's screen: go to it, or (screen turn) to the far wall.
+    private func arrive(_ v: PetController, _ h: PetController, _ hs: PetController.CoupleSnapshot) {
+        guard plan.turn != nil else { approach(v, h, hs); return }
+        h.coupleFace(outDir)
+        v.coupleFace(outDir)
+        v.coupleWalk(toX: outDir > 0 ? hs.range.upperBound : hs.range.lowerBound, speedFactor: 1.6)
+        go(.toWall)
     }
 
     private func approach(_ v: PetController, _ h: PetController, _ hs: PetController.CoupleSnapshot) {
@@ -627,6 +641,15 @@ final class CoupleDirector {
         h.coupleEnd()   // the host goes back to its day
         guard let vs = v.coupleSnapshot, let home = vs.home, let homeScr = PetController.screen(forDisplay: home),
               let hostScr = vs.display.flatMap({ PetController.screen(forDisplay: $0) }) else { completeVisit(); return }
+        if home == vs.display {   // one screen: walk a little way off
+            let away: CGFloat = vs.x >= h.coupleCurrentX ? 1 : -1
+            let room = away > 0 ? vs.range.upperBound - vs.x : vs.x - vs.range.lowerBound
+            let dir = room >= vs.panelWidth ? away : -away
+            v.coupleFace(dir)
+            v.coupleWalk(toX: min(max(vs.x + dir * vs.panelWidth * 2, vs.range.lowerBound), vs.range.upperBound))
+            go(.parting)
+            return
+        }
         let dir: CGFloat = homeScr.frame.midX >= hostScr.frame.midX ? 1 : -1
         v.coupleFace(dir)
         v.coupleWalk(toX: dir > 0 ? vs.range.upperBound : vs.range.lowerBound)
