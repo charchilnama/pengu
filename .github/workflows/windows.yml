@@ -29,19 +29,23 @@ jobs:
         run: dotnet test --project tests/Pengu.Tests/Pengu.Tests.csproj -c Release
 
       - name: Render images (no GPU, WARP)
+        if: ${{ !cancelled() }}
         run: dotnet run --project tools/Pengu.RenderCli -c Release -- --warp --all --out out/render
 
       - name: Hook helper (Native AOT)
+        if: ${{ !cancelled() }}
         shell: powershell
         run: ./tools/publish-hook.ps1 -Ship
 
       - name: Publish app
+        if: ${{ !cancelled() }}
         run: |
           dotnet publish src/Pengu.Pet/Pengu.Pet.csproj -c Release -r win-x64 -p:PenguShip=true -p:DebugType=embedded -o out/publish
           Copy-Item src/Pengu.Hook/bin/aot/pengu-hook.exe out/publish
 
       # Unsigned installer for hand testing. The signed update manifest is only made on the release laptop.
       - name: Installer
+        if: ${{ !cancelled() }}
         run: |
           dotnet tool restore
           [xml]$p = Get-Content src/Pengu.Pet/Pengu.Pet.csproj
