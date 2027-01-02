@@ -33,7 +33,7 @@ public sealed class PenguinRenderer : IDisposable
     readonly ID3D11BlendState opaque, premul;
     readonly ID3D11SamplerState sMap, sStrand, sAlbedo;
     readonly List<ID3D11Buffer> vbufs = [], ibufs = [];
-    readonly ID3D11Buffer arcVB, arcIB;
+    readonly Dictionary<int, (ID3D11Buffer Vb, ID3D11Buffer Ib, int Count)> generated = [];   // happy arcs + face meshes
     readonly List<ID3D11ShaderResourceView> albedo = [];
     readonly List<ID3D11Texture2D> textures = [];
     readonly ID3D11ShaderResourceView lengthMap, flowMap, strands, clumps, white;
@@ -86,8 +86,8 @@ public sealed class PenguinRenderer : IDisposable
             vbufs.Add(device.CreateBuffer(m.Vertices, BindFlags.VertexBuffer));
             ibufs.Add(device.CreateBuffer(m.Indices, BindFlags.IndexBuffer));
         }
-        arcVB = device.CreateBuffer(Scene.ArcVertices, BindFlags.VertexBuffer);
-        arcIB = device.CreateBuffer(Scene.ArcIndices, BindFlags.IndexBuffer);
+        foreach (var (id, verts, indices) in Scene.GeneratedMeshes)
+            generated[id] = (device.CreateBuffer(verts, BindFlags.VertexBuffer), device.CreateBuffer(indices, BindFlags.IndexBuffer), indices.Length);
 
         foreach (var img in Scene.Glb.Images)
         {
@@ -103,8 +103,7 @@ public sealed class PenguinRenderer : IDisposable
         white = MakeTexture(1, 1, Format.R8G8B8A8_UNorm, [255, 255, 255, 255], 4, mips: false);
         // PHASE 5
         var spriteFolder = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(assets)))!, "sprites");
-        var (atlasPixels, atlasFrom) = SpriteAtlasFile.Load(device, spriteFolder);
-        Sprites = new SpritePass(device, spriteFolder, atlasPixels, atlasFrom);
+        Sprites = new SpritePass(device, spriteFolder, SpriteAtlasFile.Load(), SpriteAtlasFile.FileName);
         Outfits = new OutfitPass(device);
     }
 
@@ -223,7 +222,7 @@ public sealed class PenguinRenderer : IDisposable
             Upload(drawCB, d.U);
             ID3D11Buffer vb, ib;
             int indexCount;
-            if (d.Mesh < 0) { vb = arcVB; ib = arcIB; indexCount = Scene.ArcIndices.Length; }
+            if (d.Mesh < 0) (vb, ib, indexCount) = generated[d.Mesh];
             else { vb = vbufs[d.Mesh]; ib = ibufs[d.Mesh]; indexCount = Scene.Glb.Meshes[d.Mesh].Indices.Length; }
             ctx.IASetVertexBuffer(0, vb, 48, 0);
             ctx.IASetIndexBuffer(ib, Format.R32_UInt, 0);
@@ -252,7 +251,7 @@ public sealed class PenguinRenderer : IDisposable
         foreach (var b in ibufs) b.Dispose();
         foreach (var s in albedo) s.Dispose();
         foreach (var t in textures) t.Dispose();
-        arcVB.Dispose(); arcIB.Dispose();
+        foreach (var g in generated.Values) { g.Vb.Dispose(); g.Ib.Dispose(); }
         lengthMap.Dispose(); flowMap.Dispose(); strands.Dispose(); clumps.Dispose(); white.Dispose();
         sMap.Dispose(); sStrand.Dispose(); sAlbedo.Dispose();
         opaque.Dispose(); premul.Dispose(); depthLess.Dispose(); depthOff.Dispose(); raster.Dispose();

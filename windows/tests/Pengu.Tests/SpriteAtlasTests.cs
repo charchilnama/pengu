@@ -60,7 +60,24 @@ public class SpriteAtlasTests
         using (var r = new PenguinRenderer(device, Repo.Assets))
         using (var t = new OffscreenTarget(device, OutfitThumbnail.Width, OutfitThumbnail.Height))
         {
-            Assert.Equal("Direct2D SVG", r.Sprites.AtlasSource);
+            Assert.Equal(SpriteAtlasFile.FileName, r.Sprites.AtlasSource);
+            // a couple kind has no SVG: it only shows up if the renderer really loaded the Mac-baked atlas
+            var eye = new System.Numerics.Vector3(0, 0, 6);
+            var vp = Mat4.Perspective(30, (float)t.Width / t.Height, 0.1f, 100) * Mat4.LookAt(eye, System.Numerics.Vector3.Zero);
+            int Visible(params ReactionSprite[] sprites)
+            {
+                r.Scene.Sprites.Clear(); r.Scene.Sprites.AddRange(sprites);
+                r.Scene.Shadow = false; r.Scene.Pose["root"] = r.Scene.RestPose("root")!.Value with { Position = new(0, 100, 0) };   // penguin out of view
+                t.Clear();
+                r.Encode(t.Rtv, t.Dsv, t.Width, t.Height, vp, eye);
+                var px = t.ReadBgra();
+                r.Scene.Shadow = true; r.Scene.Pose.Clear(); r.Scene.Sprites.Clear();
+                int n = 0;
+                for (int i = 3; i < px.Length; i += 4) if (px[i] > 127) n++;
+                return n;
+            }
+            Assert.Equal(0, Visible());
+            Assert.True(Visible(new ReactionSprite(SpriteKind.HairBowProp) { Anchor = SpriteAnchor.World, Size = 1.5 }) > 200, "couple sprite drawn from the baked atlas");
             r.Scene.Sprites.Add(new ReactionSprite(SpriteKind.Heart));
             foreach (var id in OutfitMeshes.Ids)
             {

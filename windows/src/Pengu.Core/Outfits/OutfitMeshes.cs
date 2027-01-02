@@ -118,7 +118,7 @@ public static class Fit
 
 public static class OutfitMeshes
 {
-    public static readonly string[] Ids = { "beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack" };
+    public static readonly string[] Ids = { "beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack", "hairbow" };
 
     public static OutfitModel? Build(string id) => id switch
     {
@@ -131,6 +131,7 @@ public static class OutfitMeshes
         "scarf" => Scarf(),
         "bowtie" => BowTie(),
         "backpack" => Backpack(),
+        "hairbow" => HairBow(),
         _ => null,
     };
 
@@ -474,5 +475,41 @@ public static class OutfitMeshes
         ms.AddRange(strapMeshes);
         ms.Add(Neck(chest, brown));
         return new OutfitModel("backpack", new List<OPart> { Part(ms), Part(new[] { Neck(buckle, S(OStyle.Mat.Metal, 0xC9CED6)) }) }, V3(0, 0.8f, -0.7f));
+    }
+
+    // 10. hair bow -----------------------------------------------------------------------------------------------------
+    /// <summary>A small pink ribbon bow perched on the top-side of the head (toward the penguin's left ear), tilted a little.
+    /// Low on purpose (it barely rises above the fur).</summary>
+    public static OutfitModel HairBow()
+    {
+        const uint pink = 0xFFF2F6, deep = 0xE0457F;   // cream bow, rose knot: shows on black and on pink fur
+        // local frame: wings along x, face toward +z, origin = knot centre
+        OMesh Wing(float s)
+        {
+            const float e = 0.62f;
+            float Sp(float x) => (x < 0 ? -1 : 1) * MathF.Pow(MathF.Abs(x), e);
+            var m = Surface(32, 22, (u, v) =>
+            {
+                float a = (u - 0.5f) * 2 * MathF.PI, b = (v - 0.5f) * MathF.PI;
+                var p = V3(0.27f * Sp(MathF.Cos(b)) * Sp(MathF.Sin(a)), 0.20f * Sp(MathF.Sin(b)), 0.065f * Sp(MathF.Cos(b)) * Sp(MathF.Cos(a)));
+                float k = Math.Min(1, MathF.Abs(p.X) / 0.2f);
+                p.Y *= 0.28f + 0.72f * k;
+                p.Z *= 0.65f + 0.55f * k;
+                return V3(p.X + 0.26f * s, p.Y, p.Z);
+            });
+            return Outward(m, V3(0.26f * s, 0, -0.1f));
+        }
+        OMesh Tail(float s)
+        {
+            var pts = new List<Vector3> { V3(0.02f * s, -0.03f, -0.01f), V3(0.07f * s, -0.14f, -0.03f), V3(0.14f * s, -0.25f, -0.05f), V3(0.19f * s, -0.33f, -0.06f) };
+            return Tube(pts, t => V2(0.055f - 0.012f * t, 0.014f), segs: 6, steps: 16, up: V3(0, 0, 1));
+        }
+        var knot = Ellipsoid(V3(0, 0, 0.01f), V3(0.09f, 0.105f, 0.08f), segs: 18, rings: 12);
+        var c = V3(0.50f, 2.72f, Fit.RingAt(2.70f, 0).Cz + 0.10f);
+        var place = Tr(c) * Q(-0.38f, V3(0, 0, 1)) * Q(-0.16f, V3(1, 0, 0)) * Mat4.Scaling(V3(1.45f, 1.45f, 1.45f));
+        var satin = S(OStyle.Mat.Satin, pink, hex2: 0xF07AA6, pattern: OStyle.Pattern.Dots, count: 3.2f);
+        var ms = new[] { Head(Wing(-1), satin), Head(Wing(1), satin), Head(Tail(-1), S(OStyle.Mat.Satin, pink)), Head(Tail(1), S(OStyle.Mat.Satin, pink)),
+                         Head(knot, S(OStyle.Mat.Satin, deep)) }.Select(m => m.Transformed(place));
+        return new OutfitModel("hairbow", new List<OPart> { Part(ms, sway: OSway.Tie, pivot: c) }, c);
     }
 }

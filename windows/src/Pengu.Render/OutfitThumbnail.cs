@@ -34,10 +34,13 @@ public static class OutfitThumbnail
         var motion = s.OutfitMotion;
         float eye = s.EyeOpen, happy = s.HappyEyes, yaw = s.RootYawOffset, shells = s.ShellScale;
         var gaze = s.Gaze;
+        var face = s.Face;
+        float pink = s.FurPink;
         try
         {
             s.Pose.Clear(); s.Sprites.Clear(); s.Outfit.Clear();
             s.EyeOpen = 1; s.HappyEyes = 0; s.Gaze = Vector2.Zero; s.RootYawOffset = 0;
+            s.Face = default; s.FurPink = 0;
             var p = PenguinPoses.Pose(PenguinAnimationState.Idle, 0.6);
             s.ApplyRig(PenguinRigTransforms.Make(p, 1, s.MakeRest()), p);
             s.Outfit.Add(new OutfitWear(id, 1));
@@ -57,7 +60,7 @@ public static class OutfitThumbnail
             s.Sprites.Clear(); s.Sprites.AddRange(sprites);
             s.Outfit.Clear(); s.Outfit.AddRange(outfit);
             s.OutfitMotion = motion;
-            s.EyeOpen = eye; s.HappyEyes = happy; s.RootYawOffset = yaw; s.ShellScale = shells; s.Gaze = gaze;
+            s.EyeOpen = eye; s.HappyEyes = happy; s.RootYawOffset = yaw; s.ShellScale = shells; s.Gaze = gaze; s.Face = face; s.FurPink = pink;
         }
     }
 }

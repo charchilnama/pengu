@@ -24,5 +24,7 @@
     <!-- PHASE 5: sprite and outfit passes -->
     <EmbeddedResource Include="Shaders\Sprites.hlsl" LogicalName="Sprites.hlsl" />
     <EmbeddedResource Include="Shaders\Outfit.hlsl" LogicalName="Outfit.hlsl" />
+    <!-- The Mac-baked sprite atlas (SpriteAtlasFile). -->
+    <EmbeddedResource Include="..\..\assets\atlas.png" LogicalName="atlas.png" />
   </ItemGroup>
 </Project>

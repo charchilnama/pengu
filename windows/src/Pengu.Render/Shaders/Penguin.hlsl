@@ -10,6 +10,12 @@ static const float2 EYE_UV_R = float2(325.0 / 1024.0, 180.0 / 512.0);
 static const float PATCH_LEN = 0.45;
 static const float3 FLIPPER_DARK = float3(0.0262, 0.0262, 0.0343);
 static const float LINING_FADE = 0.5;
+#define CHEEK_X 0.50
+#define CHEEK_Y 1.66
+#define CHEEK_Z 0.80
+#define CHEEK_RX 0.2
+#define CHEEK_RY 0.15
+#define CHEEK_RZ 0.4
 
 float patchLength(float texLen, float2 uv, float patchFur) {
   if (patchFur <= 0.0) return texLen;
@@ -45,7 +51,9 @@ cbuffer DrawCB : register(b2) {
   float specular; float roughness; float flowAlign; float fragLenCut;
   float partDark; float bareLift; float ivoryScale; float ivoryWarm;
   int isShell; int hasMaps; int hasMap; int useVColor;
-  int kind; float clearcoat; float pad1; float pad2;
+  int kind; float clearcoat; float pad1; float furPink;
+  float blush; float pad2; float pad3; float pad4;
+  float4 tintCol;        // rgb: pink fur tint (linear), a: brightness floor
 };
 
 Texture2D lengthMap : register(t0);
@@ -253,6 +261,25 @@ float4 fs_main(VOut i, bool front : SV_IsFrontFace) : SV_Target {
   }
 
   if (misc.x > 0.5) return float4(0, 0, 0, 1);
+
+  // Couple mode: the dark fur of the "her" penguin turns pink. The white belly (bright albedo) is untouched; the strand
+  // shading (albedo variation) is kept by scaling the pink with the original brightness.
+  if (kind == 0 && furPink > 0.0) {
+    float lum = dot(albedo, float3(0.3333, 0.3333, 0.3333));
+    float dark = 1.0 - smoothstep(0.05, 0.3, lum);
+    float3 pink = tintCol.rgb * (tintCol.a + 5.0 * lum);
+    albedo = lerp(albedo, pink, dark * furPink);
+  }
+
+  // FACE: cheek blush (couple mode). blush = 0 skips this block entirely.
+  if (kind == 0 && blush > 0.0) {
+    float3 q = i.furPos;
+    float2 e = float2(abs(q.x) - CHEEK_X, q.y - CHEEK_Y);
+    float m = 1.0 - smoothstep(0.0, 1.0, length(float3(e.x / CHEEK_RX, e.y / CHEEK_RY, (q.z - CHEEK_Z) / CHEEK_RZ)));
+    float lum2 = dot(albedo, float3(0.3333, 0.3333, 0.3333));
+    float3 bp = float3(0.95, 0.20, 0.30) * (0.35 + 1.2 * lum2);
+    albedo = lerp(albedo, bp, saturate(m * blush * 0.85));
+  }
 
   float3 N = normalize(i.worldNormal);
   if (!front) N = -N;

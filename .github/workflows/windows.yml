@@ -32,6 +32,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: dotnet run --project tools/Pengu.RenderCli -c Release -- --warp --all --out out/render
 
+      - name: Render couple mode images
+        if: ${{ !cancelled() }}
+        run: dotnet run --project tools/Pengu.RenderCli -c Release -- --warp --couple --out out/render/couple
+
       - name: Hook helper (Native AOT)
         if: ${{ !cancelled() }}
         shell: powershell

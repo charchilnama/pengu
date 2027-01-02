@@ -38,7 +38,7 @@ public sealed class SpritePass : IDisposable
     /// <summary>Where the atlas pixels came from (for logs and the render tool).</summary>
     public string AtlasSource { get; }
 
-    /// <param name="atlasPremulRgba">1024 x 768 premultiplied RGBA8 (row 0 = top), or null for the placeholder atlas.</param>
+    /// <param name="atlasPremulRgba">SpriteAtlasLayout.WidthPx x HeightPx premultiplied RGBA8 (row 0 = top), or null for the placeholder atlas.</param>
     public SpritePass(ID3D11Device device, string? spriteFolder, byte[]? atlasPremulRgba, string atlasSource)
     {
         this.device = device;
@@ -63,7 +63,7 @@ public sealed class SpritePass : IDisposable
         var pixels = atlasPremulRgba ?? PlaceholderAtlas(Layout);
         AtlasSource = atlasPremulRgba != null ? atlasSource : "placeholder (no baked atlas)";
         if (pixels.Length != SpriteAtlasLayout.WidthPx * SpriteAtlasLayout.HeightPx * 4)
-            throw new ArgumentException("sprite atlas must be 1024 x 768 RGBA");
+            throw new ArgumentException($"sprite atlas must be {SpriteAtlasLayout.WidthPx} x {SpriteAtlasLayout.HeightPx} RGBA");
         atlasTex = device.CreateTexture2D(new Texture2DDescription
         {
             Width = SpriteAtlasLayout.WidthPx, Height = SpriteAtlasLayout.HeightPx, ArraySize = 1, MipLevels = 0,

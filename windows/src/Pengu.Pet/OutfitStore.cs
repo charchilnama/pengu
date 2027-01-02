@@ -107,10 +107,20 @@ public sealed class PetOutfit
 
     public OutfitMotionDriver Driver => driver;
 
+    CoupleRole? role;
+    /// <summary>Couple mode (Mac PetStack.setRole): her = pink fur + hair bow, him = bow tie; null = the single penguin.
+    /// Set it per pet; takes effect on the next <see cref="Frame"/>.</summary>
+    public CoupleRole? Role
+    {
+        get => role;
+        set { if (role != value) { role = value; seen = -1; } }
+    }
+
     public void Frame(PenguinScene scene, double dt)
     {
         int v = OutfitStore.Version;
-        if (v != seen) { seen = v; driver.Apply(OutfitStore.State); }
+        scene.FurPink = role == CoupleRole.Her ? 1 : 0;
+        if (v != seen) { seen = v; driver.Apply(OutfitStore.State.ForRole(role)); }
         if (!driver.IsWorn && scene.Outfit.Count == 0) return;
         driver.Update(dt, anchors);
         scene.Outfit.Clear();

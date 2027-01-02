@@ -20,7 +20,7 @@ public struct FrameU
     public Vector4 Misc;
 }
 
-/// <summary>Per-draw uniforms. Layout must match DrawCB in Penguin.hlsl (and Draw in PenguinShaders.metal): 368 bytes.</summary>
+/// <summary>Per-draw uniforms. Layout must match DrawCB in Penguin.hlsl (and Draw in PenguinShaders.metal): 400 bytes.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct DrawU
 {
@@ -34,7 +34,10 @@ public struct DrawU
     public float PartDark, BareLift, IvoryScale, IvoryWarm;
     public int IsShell, HasMaps, HasMap, UseVColor;
     public int Kind;
-    public float Clearcoat, Pad1, Pad2;   // Pad1: eye-patch fur (0 open ... 1 closed), body shells only
+    public float Clearcoat, Pad1;         // Pad1: eye-patch fur (0 open ... 1 closed), body shells only
+    public float FurPink, Blush;          // FurPink: 1 = the "her" pink (Swift pad2); Blush: cheek blush 0...1
+    public float Pad2, Pad3, Pad4;        // keeps TintCol on a 16 byte boundary, as HLSL / Metal pack it
+    public Vector4 TintCol;               // pink fur tint: linear rgb, brightness floor
 
     public static DrawU Default() => new()
     {
@@ -43,7 +46,7 @@ public struct DrawU
         ShellCount = 1, SeatGravity = 1, SeatFloor = -1000,
         SeatY = new(0, 0.01f, 0, 0), CombDir = new(0, -1, 0, 0),
         StrandScale = 1, RootShade = 1, Specular = 1, Roughness = 1, FlowAlign = 1,
-        BareLift = 1, IvoryScale = 1, Kind = 1,
+        BareLift = 1, IvoryScale = 1, Kind = 1, TintCol = PenguinScene.HerTint,
     };
 }
 
@@ -59,7 +62,7 @@ public struct ShadowU
 /// <summary>Local transform override for a rig node (three.js semantics: T * R(XYZ) * S).</summary>
 public record struct NodePose(Vector3 Position, Vector3 Rotation, Vector3 Scale);
 
-/// <summary>One draw in submission order. Mesh -1 = the happy-eye arc mesh.</summary>
+/// <summary>One draw in submission order. Mesh &lt; 0 = a generated mesh (<see cref="PenguinScene.ArcMesh"/> and the face meshes).</summary>
 public readonly record struct DrawItem(int Mesh, DrawU U, int Instances, int AlbedoImage);
 
 public sealed class FurPart
@@ -180,6 +183,7 @@ public sealed partial class PenguinScene   // PHASE 5: partial (outfit state + p
         headIndex = nodeIndex.TryGetValue("head", out var h) ? h : null;
         SetupEyes();
         (ArcVertices, ArcIndices) = MakeArc();
+        SetupFace();
     }
 
     public int? NodeIndex(string name) => nodeIndex.TryGetValue(name, out var i) ? i : null;
@@ -370,7 +374,7 @@ public sealed partial class PenguinScene   // PHASE 5: partial (outfit state + p
         _ => null,
     };
 
-    /// <summary>The ordered draw list for one frame: base meshes, then fur shells (instanced), then happy arcs.</summary>
+    /// <summary>The ordered draw list for one frame: base meshes, fur shells (instanced), happy arcs, then the face parts.</summary>
     public List<DrawItem> BuildDraws()
     {
         var draws = new List<DrawItem>();
@@ -392,7 +396,8 @@ public sealed partial class PenguinScene   // PHASE 5: partial (outfit state + p
                 var c = side.Centre;
                 bool isEye = ni == side.Nodes[0];
                 var off = GazeOffset(c, isEye ? 1 : 0.6f);
-                model = WorldMatrix(head) * Mat4.Translation(c) * Mat4.Translation(off) * Mat4.Scaling(new(1, EyeOpen, 1)) * Mat4.Translation(-c) * rest;
+                model = WorldMatrix(head) * Mat4.Translation(c) * Mat4.Translation(off + new Vector3(0, -0.03f * LidDroop, 0))
+                    * Mat4.Scaling(new(1, EyeOpen * (1 - 0.5f * LidDroop), 1)) * Mat4.Translation(-c) * rest;
             }
             var u = DrawU.Default();
             u.Model = model;
@@ -400,6 +405,9 @@ public sealed partial class PenguinScene   // PHASE 5: partial (outfit state + p
             u.BaseColor = mat.BaseColor;
             u.Roughness = mat.Roughness;
             u.Clearcoat = mat.Clearcoat;
+            u.FurPink = FurPink;
+            u.Blush = Blush;
+            u.TintCol = FurTint;
             int albedo = -1;
             if (mat.TextureImage is int img) { u.HasMap = 1; albedo = img; }
             u.Kind = mat.Name switch { "eye" => 2, "eye_highlight" => 3, _ => 1 };
@@ -450,9 +458,10 @@ public sealed partial class PenguinScene   // PHASE 5: partial (outfit state + p
                 u.Roughness = 0.5f; u.Kind = 1;
                 u.Model = WorldMatrix(hd) * Mat4.Translation(side.Centre) * Mat4.Translation(new(0, -0.032f, 0.063f)) * Mat4.Scaling(new(HappyEyes));
                 u.NormalMat = u.Model.NormalMatrix();
-                draws.Add(new DrawItem(-1, u, 0, -1));
+                draws.Add(new DrawItem(ArcMesh, u, 0, -1));
             }
         }
+        AddFaceDraws(draws);
         return draws;
     }
 }

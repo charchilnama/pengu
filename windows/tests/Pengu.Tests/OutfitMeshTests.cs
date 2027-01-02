@@ -19,6 +19,7 @@ public class OutfitMeshTests
         ["roundglasses"] = new[] { (OPass.Opaque, OSway.None), (OPass.Glass, OSway.None) },
         ["scarf"] = new[] { (OPass.Opaque, OSway.None), (OPass.Opaque, OSway.TailA), (OPass.Opaque, OSway.TailB) },
         ["bowtie"] = new[] { (OPass.Opaque, OSway.Tie) },
+        ["hairbow"] = new[] { (OPass.Opaque, OSway.Tie) },
         ["backpack"] = new[] { (OPass.Opaque, OSway.None), (OPass.Opaque, OSway.None) },
     };
 
@@ -26,7 +27,7 @@ public class OutfitMeshTests
 
     [Fact]
     public void IdsAreTheNineInOrder() =>
-        Assert.Equal(new[] { "beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack" }, OutfitMeshes.Ids);
+        Assert.Equal(new[] { "beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack", "hairbow" }, OutfitMeshes.Ids);
 
     [Fact]
     public void UnknownIdIsNull() => Assert.Null(OutfitMeshes.Build("nope"));
