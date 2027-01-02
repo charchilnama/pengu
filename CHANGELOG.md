@@ -3,6 +3,11 @@
 Newest first. `scripts/release.sh` publishes the section matching `MARKETING_VERSION` in `project.yml`
 as the release notes, so every release needs a `## [x.y.z]` heading here.
 
+## [0.2.3] - 2027-01-02
+
+- Turn Screen is much quicker: the penguin runs, shoves the nearest edge, done.
+- With both penguins on one screen, a walking penguin now hops over the other instead of passing through it.
+
 ## [0.2.2] - 2027-01-02
 
 - Runs on Intel Macs as well as Apple Silicon (macOS 15 or later).

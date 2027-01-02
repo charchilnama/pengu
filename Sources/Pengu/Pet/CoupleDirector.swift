@@ -59,6 +59,8 @@ final class CoupleDirector {
     private var host: PetController?
     /// +1 = the host's screen is to the right of the visitor's home screen.
     private var outDir: CGFloat = 1
+    /// Screen turn: which wall gets shoved.
+    private var wallDir: CGFloat = 1
 
     // Episode runner state.
     private var plan = Plan(slots: [])
@@ -260,9 +262,10 @@ final class CoupleDirector {
             if now - phaseStart > 40 || (!vs.walking && now - phaseStart > 0.3) { completeVisit() }
         case .toWall:
             if now - phaseStart > 60 { startRecover(); return }
-            if !vs.walking, now - phaseStart > 0.3 {
-                v.couplePlay(outDir > 0 ? ScreenTurnPushReaction.name : ScreenTurnPushReaction.name + "-l")
-                h.couplePlay(outDir > 0 ? ScreenTurnWatchReaction.name : ScreenTurnWatchReaction.name + "-l")
+            if !vs.walking, now - phaseStart > 0.15 {
+                v.coupleFace(wallDir)
+                v.couplePlay(wallDir > 0 ? ScreenTurnPushReaction.name : ScreenTurnPushReaction.name + "-l")
+                h.couplePlay(wallDir > 0 ? ScreenTurnWatchReaction.name : ScreenTurnWatchReaction.name + "-l")
                 go(.turning)
             }
         case .turning:
@@ -331,7 +334,7 @@ final class CoupleDirector {
             guard let hs = h.coupleSnapshot else { finish(); return false }
             arrive(v, h, hs)
         } else {
-            v.coupleWalk(toX: outDir > 0 ? vs.range.upperBound : vs.range.lowerBound)
+            v.coupleWalk(toX: outDir > 0 ? vs.range.upperBound : vs.range.lowerBound, speedFactor: p.turn == nil ? 1 : 7)
             go(.toEdge)
         }
         return true
@@ -347,9 +350,12 @@ final class CoupleDirector {
     /// The visitor is on the host's screen: go to it, or (screen turn) to the far wall.
     private func arrive(_ v: PetController, _ h: PetController, _ hs: PetController.CoupleSnapshot) {
         guard plan.turn != nil else { approach(v, h, hs); return }
-        h.coupleFace(outDir)
-        v.coupleFace(outDir)
-        v.coupleWalk(toX: outDir > 0 ? hs.range.upperBound : hs.range.lowerBound, speedFactor: 1.6)
+        // Shove the nearest wall: after crossing screens the visitor is already standing at one.
+        let x = v.coupleCurrentX
+        wallDir = x > (hs.range.lowerBound + hs.range.upperBound) / 2 ? 1 : -1
+        h.coupleFace(wallDir)
+        v.coupleFace(wallDir)
+        v.coupleWalk(toX: wallDir > 0 ? hs.range.upperBound : hs.range.lowerBound, speedFactor: 7)
         go(.toWall)
     }
 

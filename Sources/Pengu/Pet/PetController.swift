@@ -47,6 +47,8 @@ final class PetController {
         case sitting(until: Double)
         case walking(target: CGFloat, speed: CGFloat)
         case hopping(start: Double)
+        /// Jumping over the other penguin, then walking on to `target`.
+        case leaping(start: Double, from: CGFloat, to: CGFloat, target: CGFloat, speed: CGFloat, directed: Bool)
         case traveling(start: Double, from: CGPoint, to: CGPoint, screen: NSScreen)
         case dragging
         case falling(v: CGFloat)
@@ -396,6 +398,7 @@ final class PetController {
         switch mode {
         case .standing, .sitting, .hopping: ready = true
         case .walking: ready = true; walking = true
+        case .leaping: ready = true; walking = true
         case .directed: ready = true
         case .directedWalk: ready = true; walking = true
         case .directedSit: ready = true
@@ -417,7 +420,7 @@ final class PetController {
     func coupleBegin() {
         coupleControlled = true
         switch mode {
-        case .dragging, .falling, .flying, .sleeping, .traveling: break
+        case .dragging, .falling, .flying, .sleeping, .traveling, .leaping: break
         default: mode = .directed
         }
     }
@@ -437,18 +440,18 @@ final class PetController {
     func coupleWalk(toX tx: CGFloat, speedFactor: CGFloat = 1, bounce: Bool = false) {
         guard let s = screen else { return }
         switch mode {
-        case .dragging, .falling, .flying, .sleeping, .traveling: return
+        case .dragging, .falling, .flying, .sleeping, .traveling, .leaping: return
         default: break
         }
         let target = PetLogic.clamp(tx, to: range(s))
         coupleBounce = bounce
-        mode = .directedWalk(target: target, speed: coupleWalkSpeed * max(0.2, min(3, speedFactor)))
+        mode = .directedWalk(target: target, speed: coupleWalkSpeed * max(0.2, min(8, speedFactor)))
     }
 
     /// Sits down in place (the director keeps it there until the next walk or the end of the visit).
     func coupleSit() {
         switch mode {
-        case .dragging, .falling, .flying, .sleeping, .traveling: return
+        case .dragging, .falling, .flying, .sleeping, .traveling, .leaping: return
         default: mode = .directedSit
         }
         coupleBounce = false
@@ -545,7 +548,7 @@ final class PetController {
         let s = screen ?? nearestScreen(CGPoint(x: x, y: y))
         var grounded = true
         switch mode {
-        case .falling, .flying, .dragging, .hopping, .traveling: grounded = false
+        case .falling, .flying, .dragging, .hopping, .leaping, .traveling: grounded = false
         default: break
         }
         if let s {
@@ -558,7 +561,7 @@ final class PetController {
         // Keep the running mode consistent with the new size.
         let now = CACurrentMediaTime()
         switch mode {
-        case .walking, .traveling, .hopping:
+        case .walking, .traveling, .hopping, .leaping:
             if let s { y = floorY(s) }
             mode = .standing(until: now + 0.4, looking: false)
         case .dragging:
@@ -685,6 +688,37 @@ final class PetController {
         if mood == .quiet, Date().timeIntervalSince(lastOneShot) < 3 { return }
         if mood == .needsYou, previous != .needsYou { return }   // the attention notification already reacted
         brain?.handle(.agent(mood))
+    }
+
+    // MARK: Passing each other
+
+    private static let leapDuration = 0.65
+
+    /// Both on one screen: a walker whose path leads past the other penguin jumps over it instead of walking through.
+    /// A free stroll that would end on top of the other one stops short of it.
+    private func passPartner(_ now: Double) {
+        let target: CGFloat, speed: CGFloat, directed: Bool
+        switch mode {
+        case .walking(let t, let s): target = t; speed = s; directed = false
+        case .directedWalk(let t, let s): target = t; speed = s; directed = true
+        default: return
+        }
+        guard let other = partnerPet, let scr = screen, let theirs = other.screen,
+              Self.displayID(scr) == Self.displayID(theirs), other.panel?.isVisible == true,
+              abs(other.y - y) < panelSize.height * 0.25 else { return }
+        if case .leaping = other.mode { return }
+        let dir: CGFloat = target >= x ? 1 : -1
+        let ahead = (other.x - x) * dir
+        let near = panelSize.width * 0.6, clear = panelSize.width * 0.75
+        guard ahead > 0, ahead < near else { return }
+        let beyond = (target - other.x) * dir
+        let landing = other.x + dir * clear
+        if beyond > panelSize.width * 0.5, range(scr).contains(landing) {
+            mode = .leaping(start: now, from: x, to: landing, target: target, speed: speed, directed: directed)
+            if let a = panel, let b = other.panel { a.order(.above, relativeTo: b.windowNumber) }
+        } else if !directed, beyond > -near {
+            mode = pause(now)
+        }
     }
 
     // MARK: Placement and screens
@@ -1038,6 +1072,22 @@ final class PetController {
                 mode = pause(now)
             }
 
+        case .leaping(let start, let from, let to, let target, let speed, let directed):
+            let p = min(1, (now - start) / Self.leapDuration)
+            x = from + (to - from) * p
+            y = floor + PetGeometry.windowBodyRect.height * 1.15 * 4 * p * (1 - p)
+            m.airborne = true
+            m.hop = p
+            m.direction = to >= from ? 1 : -1
+            if p >= 1 {
+                y = floor
+                m.airborne = false
+                m.hop = nil
+                if directed && coupleControlled { mode = .directedWalk(target: target, speed: speed) }
+                else if coupleControlled { mode = .directed }
+                else { mode = directed ? pause(now) : .walking(target: target, speed: speed) }
+            }
+
         case .traveling(let start, let from, let to, let dest):
             let t = (now - start) / PetLogic.travelDuration
             let e = PetLogic.easeInOut(t)
@@ -1058,6 +1108,7 @@ final class PetController {
             }
         }
 
+        passPartner(now)
         if panel.frame.origin != NSPoint(x: x, y: y) { panel.setFrameOrigin(NSPoint(x: x, y: y)) }
         if AgentCardController.shared.follows(panel) { AgentCardController.shared.update(petFrame: panel.frame) }
         motion = m

@@ -2,13 +2,15 @@ import Foundation
 
 // The "turn this screen" routine (CoupleDirector.turnScreen). Written for the wall / partner on the SCREEN RIGHT.
 
-/// The visitor shoves the screen edge: three heaves, each bigger; the screen turns on the third (`turnAt`), then a proud hop.
+/// The visitor shoves the screen edge: three quick heaves, each bigger; the screen turns on the third (`turnAt`), then a proud hop.
+/// Written on a 3.8 s timeline and played at double speed.
 enum ScreenTurnPushReaction: PetReaction {
     static let name = "couple-turn-push"
     static let title = "Couple: turn the screen"
-    static let duration = 3.8
-    static let turnAt = 2.5
-    static func pose(at t: Double) -> ReactionPose {
+    static let duration = 1.9
+    static let turnAt = 1.25
+    static func pose(at time: Double) -> ReactionPose {
+        let t = time * 2
         var p = ReactionPose()
         let on = Ease.bump(t, 0.0, 0.3, 2.6, 2.9)
         // Wind up back, then slam forward and hold.
@@ -50,8 +52,9 @@ enum ScreenTurnPushReaction: PetReaction {
 enum ScreenTurnWatchReaction: PetReaction {
     static let name = "couple-turn-watch"
     static let title = "Couple: watch the screen turn"
-    static let duration = 3.8
-    static func pose(at t: Double) -> ReactionPose {
+    static let duration = 1.9
+    static func pose(at time: Double) -> ReactionPose {
+        let t = time * 2
         var p = ReactionPose()
         let on = Ease.bump(t, 0.0, 0.4, 3.4, 3.8)
         p.rootYaw = 0.5 * on
