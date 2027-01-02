@@ -17,7 +17,7 @@ public sealed class Tray : IDisposable
     nint icon;
     bool added;
 
-    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Chat = 4 /* PHASE 4 */, Recap = 60 /* PHASE 6 */, CheckUpdates = 70 /* PHASE 7 */, Quit = 999 }
+    public enum Cmd : uint { OpenPanel = 3, ToggleVisible = 1, ToggleSleep = 2, Chat = 4 /* PHASE 4 */, Recap = 60 /* PHASE 6 */, CheckUpdates = 70 /* PHASE 7 */, Couple = 80, CoupleOneScreen = 81, VisitNow = 82, ThrowNow = 83, Quit = 999 }
 
     public Tray(nint hwnd, nint icon)
     {
@@ -43,7 +43,7 @@ public sealed class Tray : IDisposable
     }
 
     /// <summary>Shows the menu at the cursor and returns the chosen command (0 = none).</summary>
-    public static uint ShowMenu(nint owner, int x, int y, PetController pet, Settings settings)
+    public static uint ShowMenu(nint owner, int x, int y, PetController pet, Settings settings, bool paired)
     {
         // Same order as the Mac status menu (items for later phases are added with them).
         nint menu = CreatePopupMenu();
@@ -51,6 +51,12 @@ public sealed class Tray : IDisposable
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
         AppendMenuW(menu, MF_STRING, (nuint)Cmd.ToggleVisible, (pet.IsVisible ? "Hide Pengu" : "Show Pengu") + Phase6.MenuKey(Pengu.Core.Shortcuts.ShortcutAction.ToggleVisible));   // PHASE 6: shortcut text
         AppendMenuW(menu, MF_STRING | (pet.IsVisible ? 0 : MF_GRAYED), (nuint)Cmd.ToggleSleep, pet.IsSleeping ? "Wake Pengu" : "Put Pengu to Sleep");
+        AppendMenuW(menu, MF_SEPARATOR, 0, null);
+        AppendMenuW(menu, MF_STRING | (settings.Couple.Enabled ? MF_CHECKED : 0), (nuint)Cmd.Couple, "Couple Mode");
+        AppendMenuW(menu, MF_STRING | (settings.Couple.SingleScreen ? MF_CHECKED : 0) | (settings.Couple.Enabled ? 0 : MF_GRAYED), (nuint)Cmd.CoupleOneScreen, "Couple Mode on One Screen");
+        uint together = MF_STRING | (paired && pet.IsVisible ? 0 : MF_GRAYED);
+        AppendMenuW(menu, together, (nuint)Cmd.VisitNow, "Visit Now");
+        AppendMenuW(menu, together, (nuint)Cmd.ThrowNow, "Throw Something!");
         AppendMenuW(menu, MF_SEPARATOR, 0, null);
         // Mac order: Chat with Pengu..., Today's Recap (each hidden when its feature is off), Check for Updates..., then a
         // separator before Quit.

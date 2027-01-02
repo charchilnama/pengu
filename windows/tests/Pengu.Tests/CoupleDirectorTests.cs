@@ -86,7 +86,7 @@ public class CoupleDirectorTests
         public readonly CoupleDirector Director;
         public readonly FakePet Him, Her;
 
-        public World(bool oneScreen = false, IReadOnlyList<CoupleEpisode>? episodes = null)
+        public World(bool oneScreen = false, IReadOnlyList<CoupleEpisode>? episodes = null, Func<string, bool>? clips = null)
         {
             Him = new FakePet(this, CoupleRole.Him, 1, 300);
             Her = new FakePet(this, CoupleRole.Her, oneScreen ? 1 : 2, oneScreen ? 600 : 1500);
@@ -96,7 +96,7 @@ public class CoupleDirectorTests
                 Wall = () => 1_000_000 + Time,
                 Hour = () => 12,
                 Random = () => Rnd,
-                ClipExists = _ => true,
+                ClipExists = clips ?? (_ => true),
                 Episodes = () => episodes ?? [],
             });
             Director.Attach(Him, Her);
@@ -329,5 +329,23 @@ public class CoupleDirectorTests
         w.Until(() => !w.Director.IsBusy);
         Assert.Contains("travel 2", w.Him.Log);
         Assert.Contains(w.Him.Played, c => Bare(c) == "couple-worried-him");
+    }
+
+    /// <summary>What the Windows app has today: the real catalog (no "couple-worried" yet) and empty scene packs.</summary>
+    [Fact]
+    public void MissingClipsAndScenesDoNotStopAComfortVisitOrASceneRequest()
+    {
+        var w = new World(clips: n => Pengu.Core.Reactions.ReactionCatalog.Shared.Named(n) != null);
+        w.Settings.Scenes = CoupleSceneFrequency.Often;
+        Assert.False(w.Director.PlayNow("B8"));
+        w.Director.Trigger(CoupleTrigger.ManyPokesHim);
+        Assert.False(w.Director.IsBusy);
+        w.Director.Trigger(CoupleTrigger.Error);
+        w.Step(10);
+        Assert.True(w.Director.IsBusy);
+        w.Until(() => !w.Director.IsBusy);
+        Assert.Contains("travel 2", w.Him.Log);
+        Assert.Equal(w.Him.Home, w.Him.Display);
+        Assert.DoesNotContain(w.Him.Played, c => c.StartsWith("couple-worried"));
     }
 }

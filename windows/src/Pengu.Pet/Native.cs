@@ -34,7 +34,7 @@ internal static class Native
     public const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80,
         WS_EX_LAYERED = 0x80000, WS_EX_NOREDIRECTIONBITMAP = 0x00200000, WS_EX_NOACTIVATE = 0x08000000;
     public const int GWL_EXSTYLE = -20;
-    public const uint WM_DESTROY = 0x2, WM_PAINT = 0xF, WM_QUIT = 0x12, WM_MOUSEACTIVATE = 0x21, WM_MOUSEMOVE = 0x200,
+    public const uint WM_CLOSE = 0x10, WM_DESTROY = 0x2, WM_PAINT = 0xF, WM_QUIT = 0x12, WM_MOUSEACTIVATE = 0x21, WM_MOUSEMOVE = 0x200,
         WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_RBUTTONUP = 0x205, WM_DPICHANGED = 0x2E0, WM_CAPTURECHANGED = 0x215;
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOREDRAW = 0x8, SWP_NOACTIVATE = 0x10,
         SWP_NOCOPYBITS = 0x100, SWP_NOOWNERZORDER = 0x200, SWP_NOSENDCHANGING = 0x400;
@@ -57,6 +57,7 @@ internal static class Native
         nint parent, nint menu, nint inst, nint param);
     [DllImport("user32.dll")] public static extern nint DefWindowProcW(nint h, uint m, nint w, nint l);
     [DllImport("user32.dll")] public static extern bool DestroyWindow(nint h);
+    [DllImport("user32.dll")] public static extern bool IsWindow(nint h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(nint h, int cmd);
     [DllImport("user32.dll")] public static extern bool PeekMessageW(out MSG m, nint h, uint min, uint max, uint remove);
     [DllImport("user32.dll")] public static extern bool TranslateMessage(ref MSG m);

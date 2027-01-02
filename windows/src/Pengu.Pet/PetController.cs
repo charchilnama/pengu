@@ -13,6 +13,8 @@ public interface IPetHost
     void SetVisible(bool visible);
     /// <summary>Cursor position in the controller's space.</summary>
     PointD Mouse { get; }
+    /// <summary>Couple mode: puts this pet's window directly above the other one's.</summary>
+    void OrderAbove(IPetHost other);
 }
 
 /// <summary>
@@ -21,7 +23,7 @@ public interface IPetHost
 /// Coordinates: the Mac-like space of <see cref="Screens"/> (points, y up). Not ported yet (later phases): agent card,
 /// chat, recap, file drop, music groove pause factor (1 = no music), effects stack.
 /// </summary>
-public sealed class PetController
+public sealed partial class PetController
 {
     abstract record Mode;
     sealed record Standing(double Until, bool Looking) : Mode;
@@ -33,6 +35,12 @@ public sealed class PetController
     sealed record Falling(double V) : Mode;
     sealed record Flying(FlightState Fs) : Mode;
     sealed record SleepingMode : Mode;
+    // Couple mode (PetController.Couple.cs)
+    sealed record Leaping(double Start, double From, double To, double Target, double Speed, bool Directed) : Mode;
+    /// <summary>Held in place by the CoupleDirector (no planning, no napping).</summary>
+    sealed record Directed : Mode;
+    sealed record DirectedWalk(double Target, double Speed) : Mode;
+    sealed record DirectedSit : Mode;
 
     readonly IPetHost host;
     readonly PenguinBrain brain;
@@ -51,6 +59,7 @@ public sealed class PetController
     VectorD grab;
     readonly List<PetLogic.PointerSample> dragSamples = [];
     bool screenOff, locked, fullscreen;
+    double appliedScale = 1;
 
     public bool IsVisible { get; private set; } = true;
     public bool IsSleeping => mode is SleepingMode;
@@ -68,8 +77,9 @@ public sealed class PetController
         set { settings.Roaming = value; settings.Save(); }
     }
 
-    public PetController(IPetHost host, PenguinBrain brain, Settings settings, Func<double> clock)
+    public PetController(IPetHost host, PenguinBrain brain, Settings settings, Func<double> clock, bool isPrimary = true)
     {
+        this.isPrimary = isPrimary;
         this.host = host;
         this.brain = brain;
         this.settings = settings;
@@ -82,8 +92,9 @@ public sealed class PetController
     {
         PetPrefs.Current = settings.Prefs;
         PetGeometry.Scale = (float)PetPrefs.Current.Scale;
+        appliedScale = PetGeometry.Scale;
         IsVisible = settings.Visible;
-        lastTick = lastInteraction = clock();
+        lastTick = lastInteraction = lastCursorActive = clock();
         PlaceInitially();
         sleepDelay = PetLogic.SleepDelay(settings.SleepMinutes, random(), Prefs.Activity);
         ApplyRunState();
@@ -91,6 +102,7 @@ public sealed class PetController
 
     public void SetVisible(bool visible)
     {
+        Companion?.SetVisible(visible);
         IsVisible = visible;
         settings.Visible = visible;
         settings.Save();
@@ -100,18 +112,20 @@ public sealed class PetController
 
     public void PlayReaction(string name)
     {
+        Companion?.PlayReaction(name);
         if (IsSleeping) Wake(); else Touch();
         brain.Handle(new PetEvent.React(name));
     }
 
     public void SleepNow()
     {
+        Companion?.SleepNow();
         if (mode is SleepingMode or Dragging or Falling or Flying) return;
         if (screen != null) y = FloorY(screen);
         FallAsleep();
     }
 
-    public void WakeUp() { if (IsSleeping) Wake(); }
+    public void WakeUp() { Companion?.WakeUp(); if (IsSleeping) Wake(); }
 
     /// <summary>After a setting changed: size, idle reactions, sleep delay (Mac: prefsChanged).</summary>
     public void PrefsChanged(PetPrefs p)
@@ -120,18 +134,22 @@ public sealed class PetController
         settings.Prefs = p;
         settings.Save();
         brain.IdleReactions.SetFrequency(p.IdleReactions);
-        if (Math.Abs(p.Scale - PetGeometry.Scale) > 0.0005) Resize(p.Scale);
+        if (Math.Abs(p.Scale - appliedScale) > 0.0005) Resize(p.Scale);
         sleepDelay = PetLogic.SleepDelay(settings.SleepMinutes, random(), p.Activity);
+        Companion?.PrefsChanged(p);
     }
 
     void Resize(double newScale)
     {
-        double oldScale = PetGeometry.Scale;
-        var oldFeet = Feet;
+        // Both pets share PetGeometry.Scale, so the old size is each controller's own record of it.
+        double oldScale = appliedScale;
+        var f0 = PetGeometry.WindowFeetAt((float)oldScale);
+        var oldFeet = new PointD(f0.X, f0.Y);
         PetGeometry.Scale = (float)newScale;
+        appliedScale = PetGeometry.Scale;
         var size = PanelSize;
         var s = screen ?? NearestScreen(new PointD(x, y));
-        bool grounded = mode is not (Falling or Flying or Dragging or Hopping or Traveling);
+        bool grounded = mode is not (Falling or Flying or Dragging or Hopping or Traveling or Leaping);
         if (s != null)
         {
             screen = s;
@@ -141,9 +159,9 @@ public sealed class PetController
         double now = clock(), k = newScale / oldScale;
         switch (mode)
         {
-            case Walking or Traveling or Hopping:
+            case Walking or Traveling or Hopping or Leaping or DirectedWalk:
                 if (s != null) y = FloorY(s);
-                mode = new Standing(now + 0.4, false);
+                mode = coupleControlled ? new Directed() : new Standing(now + 0.4, false);
                 break;
             case Dragging:
                 grab = new VectorD(grab.Dx * k, grab.Dy * k);
@@ -175,10 +193,10 @@ public sealed class PetController
         else lastTick = clock();
     }
 
-    public void SetScreenOff(bool off) { screenOff = off; if (!off) Resumed(); else ApplyRunState(); }
-    public void SetLocked(bool l) { locked = l; if (!l) Resumed(); else ApplyRunState(); }
+    public void SetScreenOff(bool off) { Companion?.SetScreenOff(off); screenOff = off; if (!off) Resumed(); else ApplyRunState(); }
+    public void SetLocked(bool l) { Companion?.SetLocked(l); locked = l; if (!l) Resumed(); else ApplyRunState(); }
     /// <summary>D11: hide while a fullscreen app / presentation runs.</summary>
-    public void SetFullscreen(bool f) { if (f == fullscreen) return; fullscreen = f; if (!f) Resumed(); else ApplyRunState(); }
+    public void SetFullscreen(bool f) { Companion?.SetFullscreen(f); if (f == fullscreen) return; fullscreen = f; if (!f) Resumed(); else ApplyRunState(); }
     void Resumed() { lastInteraction = clock(); ApplyRunState(); }
 
     // MARK: Agents -> pet mood (Mac: attention / refreshSteadyMood)
@@ -189,6 +207,7 @@ public sealed class PetController
     /// <summary>One-shot reactions from the store's attention signal: needs you / finished / error.</summary>
     public void AgentAttention(SessionPhase phase)
     {
+        Companion?.DelayAttention(phase);   // the second pet reacts a beat later, so the two don't move in lockstep
         switch (phase)
         {
             case SessionPhase.WaitingPermission:
@@ -201,11 +220,13 @@ public sealed class PetController
                 WakeForAgents();
                 lastOneShot = clock();
                 brain.Handle(new PetEvent.Agent(AgentMood.Finished));
+                if (isPrimary) CoupleEvents?.Invoke(CoupleTrigger.TaskFinished);
                 break;
             case SessionPhase.Error:
                 WakeForAgents();
                 lastOneShot = clock();
                 brain.Handle(new PetEvent.Agent(AgentMood.Error));
+                if (isPrimary) CoupleEvents?.Invoke(CoupleTrigger.Error);
                 break;
         }
     }
@@ -215,6 +236,7 @@ public sealed class PetController
     /// <summary>The steady mood (needs you / working / quiet) after the session store changed (debounced by the host).</summary>
     public void RefreshSteadyMood(AgentMood mood)
     {
+        Companion?.RefreshSteadyMood(mood);
         if (mood == steadyMood) return;
         var previous = steadyMood;
         steadyMood = mood;
@@ -250,6 +272,7 @@ public sealed class PetController
     Screen? NearestScreen(PointD p)
     {
         var all = AllScreens();
+        if (all.FirstOrDefault(s => s.Handle == lockedDisplay) is { } mine) return mine;
         var hit = all.FirstOrDefault(s => Screens.Contains(s.Frame, p));
         if (hit != null) return hit;
         return all.MinBy(s => Math.Sqrt(Math.Pow(s.Frame.X + s.Frame.Width / 2 - p.X, 2) + Math.Pow(s.Frame.Y + s.Frame.Height / 2 - p.Y, 2)));
@@ -260,11 +283,13 @@ public sealed class PetController
         var all = AllScreens();
         var target = all.FirstOrDefault(s => s.Primary) ?? all.FirstOrDefault();
         // First run: bottom right like the phase-1 window (the Mac starts in the middle of the main screen).
+        var home = all.FirstOrDefault(s => s.Handle == lockedDisplay);
+        if (home != null) target = home;
         double px = target != null ? target.Visible.MaxX - PanelSize.Width - 24 : 400;
-        if (settings.PosX is double sx && settings.PosY is double sy)
+        if ((isPrimary ? settings.PosX : settings.PartnerPosX) is double sx && (isPrimary ? settings.PosY : settings.PartnerPosY) is double sy)
         {
             var s = ScreenContaining(new PointD(sx + PanelSize.Width / 2, sy + Feet.Y));
-            if (s != null) { target = s; px = sx; }
+            if (s != null && (home == null || s.Handle == home.Handle)) { target = s; px = sx; }
         }
         screen = target;
         if (target == null) return;
@@ -275,9 +300,9 @@ public sealed class PetController
 
     void Save()
     {
-        if (screen == null) return;
-        settings.PosX = x;
-        settings.PosY = FloorY(screen);
+        if (screen == null || coupleControlled || lockedDisplay != homeDisplay) return;   // never save a visit's position
+        if (isPrimary) { settings.PosX = x; settings.PosY = FloorY(screen); }
+        else { settings.PartnerPosX = x; settings.PartnerPosY = FloorY(screen); }
         settings.Save();
     }
 
@@ -292,12 +317,19 @@ public sealed class PetController
         x = PetLogic.Clamp(x, Range(s));
         if (mode is not (Falling or Flying)) y = FloorY(s);
         if (mode is Walking) mode = new Standing(clock() + 0.5, false);
+        if (mode is Leaping) mode = coupleControlled ? new Directed() : new Standing(clock() + 0.5, false);
         host.SetOrigin(x, y);
     }
 
     // MARK: Sleep / wake
 
-    void FallAsleep() { mode = new SleepingMode(); brain.Handle(new PetEvent.FellAsleep()); Save(); }
+    void FallAsleep()
+    {
+        mode = new SleepingMode();
+        brain.Handle(new PetEvent.FellAsleep());
+        Save();
+        if (!syncSleeping) partner?.PartnerFellAsleep();
+    }
 
     void Wake()
     {
@@ -312,7 +344,7 @@ public sealed class PetController
     // MARK: Loop
 
     // PHASE 6 (GROOVE): a little more eager to move on while music plays (pauses 20 % shorter; off with the groove pref or Reduce motion).
-    Mode Pause(double now) => new Standing(now + PetLogic.PauseDuration(random(), Prefs.Activity) * GrooveRoam.PauseFactor(Phase6.Grooving, Prefs.ReduceMotion), false);
+    Mode Pause(double now) => coupleControlled ? new Directed() : new Standing(now + PetLogic.PauseDuration(random(), Prefs.Activity) * GrooveRoam.PauseFactor(Phase6.Grooving, Prefs.ReduceMotion), false);
 
     /// <summary>Loop rate: 60 Hz dragged / falling / flying, 10 Hz asleep, 30 Hz otherwise.</summary>
     public double WantedInterval => mode switch
@@ -331,6 +363,7 @@ public sealed class PetController
         var mouse = host.Mouse;
         screen ??= NearestScreen(new PointD(x, y));
         if (screen is not Screen scr) return dt;
+        RunDeferred(now);
 
         UpdateClickThrough(mouse);
 
@@ -340,14 +373,22 @@ public sealed class PetController
         double dist = Math.Sqrt((mouse.X - bcx) * (mouse.X - bcx) + (mouse.Y - bcy) * (mouse.Y - bcy));
         double moved = Math.Sqrt((mouse.X - lastMouse.X) * (mouse.X - lastMouse.X) + (mouse.Y - lastMouse.Y) * (mouse.Y - lastMouse.Y));
         lastMouse = mouse;
-        if (PetLogic.IsCursorActive(dist, moved, Sc)) lastInteraction = now;
+        if (PetLogic.IsCursorActive(dist, moved, Sc))
+        {
+            lastInteraction = now;
+            if (isPrimary)
+            {
+                if (now - lastCursorActive > 900 && !coupleControlled) CoupleEvents?.Invoke(CoupleTrigger.UserReturned);
+                lastCursorActive = now;
+            }
+        }
         bool near = PetLogic.NoticesCursor(dist, Sc);
         var head = PetGeometry.WindowHead;
 
         var m = new PetMotion { Direction = motion.Direction };
         m.CursorOffset = new VectorD((mouse.X - (x + head.X)) / Sc, (mouse.Y - (y + head.Y)) / Sc);
         // Stand still while the agent card or the chat card is open (a card that walks away can't be clicked).
-        bool cardOpen = AgentCard.IsShown || ChatCard.IsShown;   // PHASE 4: chat card
+        bool cardOpen = CoupleCardOpen;   // PHASE 4: chat card (the cards belong to the primary pet)
         bool still = brain.WantsToStayStill || cardOpen;
         brain.IdleReactionsBlocked = cardOpen;
         double floor = FloorY(scr);
@@ -357,6 +398,54 @@ public sealed class PetController
             case SleepingMode:
                 m.Sleeping = true;
                 break;
+
+            case Directed:
+                y = floor;
+                m.Direction = faceDir;
+                break;
+
+            case DirectedSit:
+                y = floor;
+                m.Sitting = true;
+                m.Direction = faceDir;
+                break;
+
+            case DirectedWalk dw:
+            {
+                y = floor + (coupleBounce ? Math.Abs(Math.Sin(now * 9)) * 7 * Sc : 0);
+                double dir = PetLogic.Direction(x, dw.Target, m.Direction);
+                var r = PetLogic.StepToward(x, dw.Target, dw.Speed, dt);
+                x = r.X;
+                m.Walking = true;
+                m.Direction = faceDir = dir;
+                m.Speed = dw.Speed / Sc;
+                if (r.Arrived)
+                {
+                    m.Walking = false; m.Speed = 0;
+                    y = floor;
+                    coupleBounce = false;
+                    mode = new Directed();
+                }
+                break;
+            }
+
+            case Leaping l:
+            {
+                double p = Math.Min(1, (now - l.Start) / CouplePassing.LeapDuration);
+                x = l.From + (l.To - l.From) * p;
+                y = floor + PetGeometry.WindowBodyRect.H * 1.15 * 4 * p * (1 - p);
+                m.Airborne = true;
+                m.Hop = p;
+                m.Direction = l.To >= l.From ? 1 : -1;
+                if (p >= 1)
+                {
+                    y = floor; m.Airborne = false; m.Hop = null;
+                    mode = l.Directed && coupleControlled ? new DirectedWalk(l.Target, l.Speed)
+                         : coupleControlled ? new Directed()
+                         : l.Directed ? Pause(now) : new Walking(l.Target, l.Speed);
+                }
+                break;
+            }
 
             case Dragging:
                 m.Dragging = true;
@@ -498,6 +587,7 @@ public sealed class PetController
             }
         }
 
+        PassPartner(now);
         host.SetOrigin(x, y);
         motion = m;
         return dt;
@@ -506,7 +596,7 @@ public sealed class PetController
     void StartNext(double now, Screen scr)
     {
         var all = AllScreens();
-        var plan = PetLogic.Plan(x, Range(scr), RoamingEnabled, all.Count > 1, Prefs.Activity, Prefs.WalkFactor, Sc, random);
+        var plan = PetLogic.Plan(x, Range(scr), RoamingEnabled, lockedDisplay == null && all.Count > 1, Prefs.Activity, Prefs.WalkFactor, Sc, random);
         switch (plan.Activity)
         {
             case PetActivity.Walk: mode = new Walking(plan.TargetX, plan.Speed * Sc); break;
@@ -535,8 +625,8 @@ public sealed class PetController
     public void UpdateClickThrough(PointD? at = null)
     {
         var mouse = at ?? host.Mouse;
-        bool over = PetGeometry.IsOverWindowBody((float)(mouse.X - x), (float)(mouse.Y - y));
-        bool dropping = FileDrop.Armed && InDropArea(mouse);   // PHASE 4: a file drag over Pengu keeps the drop area live
+        bool over = IsOnBody(mouse);
+        bool dropping = isPrimary && FileDrop.Armed && InDropArea(mouse);   // PHASE 4: a file drag over Pengu keeps the drop area live
         host.SetIgnoreMouse(!(over || mode is Dragging || pressing || dropping));
     }
 
@@ -565,7 +655,7 @@ public sealed class PetController
     {
         if (!IsRunning) return;
         var m = host.Mouse;
-        if (PetGeometry.IsOverWindowBody((float)(m.X - x), (float)(m.Y - y)))
+        if (IsOnBody(m))
         {
             pressing = true;
             pressPoint = m;
@@ -592,9 +682,9 @@ public sealed class PetController
     public bool RightDown()
     {
         var m = host.Mouse;
-        if (!PetGeometry.IsOverWindowBody((float)(m.X - x), (float)(m.Y - y))) return false;
+        if (!IsOnBody(m)) return false;
         Touch();
-        return true;
+        return isPrimary;   // the agent card belongs to the primary pet
     }
 
     void Poke()
@@ -604,7 +694,8 @@ public sealed class PetController
         if (wasAsleep) Wake();
         brain.Handle(new PetEvent.Poke());
         // Like Coucou / the Mac: a click on the pet opens / closes the agent card (the poke reaction still plays).
-        PanelHost.Run(AgentCard.Toggle);
+        PokeCouple();
+        if (isPrimary) PanelHost.Run(AgentCard.Toggle);
         // PHASE 5+: RecapCardController.petInteracted()
     }
 

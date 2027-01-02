@@ -57,8 +57,15 @@ public sealed partial class Settings   // PHASE 6: partial (sound, music, shortc
     public int SleepMinutes { get; set; } = 5;
     /// <summary>Chat and dictation switches (Mac: ChatPrefs, pengu.pref.chatEnabled / dictationEnabled). PHASE 4</summary>
     public ChatPrefs Chat { get; set; } = new();
+    /// <summary>Couple mode (two penguins): off until switched on in the tray menu.</summary>
+    public CoupleSettings Couple { get; set; } = new() { Enabled = false };
+    /// <summary>The second penguin's place (the first keeps PosX / PosY).</summary>
+    public double? PartnerPosX { get; set; }
+    public double? PartnerPosY { get; set; }
 
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Pengu");
+    /// <summary>--smoke-couple only: a temporary folder instead of the user's settings.</summary>
+    internal static string? FolderOverride;
+    public static string Folder => FolderOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Pengu");
     public static string FilePath => Path.Combine(Folder, "settings.json");
 
     static readonly JsonSerializerOptions Json = new()
@@ -75,7 +82,7 @@ public sealed partial class Settings   // PHASE 6: partial (sound, music, shortc
             if (File.Exists(FilePath))
             {
                 var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json);
-                if (s != null) { s.PrefsStored ??= new PrefsData(); return s; }
+                if (s != null) { s.PrefsStored ??= new PrefsData(); s.Couple ??= new CoupleSettings { Enabled = false }; return s; }
             }
         }
         catch (Exception e) { Console.Error.WriteLine($"settings: could not read {FilePath} ({e.Message}); using defaults"); }

@@ -47,6 +47,21 @@ jobs:
           dotnet publish src/Pengu.Pet/Pengu.Pet.csproj -c Release -r win-x64 -p:PenguShip=true -p:DebugType=embedded -o out/publish
           Copy-Item src/Pengu.Hook/bin/aot/pengu-hook.exe out/publish
 
+      # Both penguins, a forced visit and throw, ~25 s on WARP; temporary settings, nothing of the user's is touched.
+      - name: Smoke test couple mode
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: |
+          New-Item -ItemType Directory -Force out/smoke | Out-Null
+          $log = Join-Path $PWD 'out/smoke/couple.log'
+          $p = Start-Process -FilePath out/publish/Pengu.Pet.exe -ArgumentList '--smoke-couple', "`"--smoke-log=$log`"" -PassThru
+          $null = $p.Handle   # keeps ExitCode readable
+          $done = $p.WaitForExit(120000)
+          if (-not $done) { $p.Kill() }
+          if (Test-Path $log) { Get-Content $log }
+          if (-not $done) { throw 'smoke test timed out' }
+          if ($p.ExitCode -ne 0) { throw "smoke test failed with exit code $($p.ExitCode)" }
+
       # Unsigned installer for hand testing. The signed update manifest is only made on the release laptop.
       - name: Installer
         if: ${{ !cancelled() }}
@@ -61,5 +76,6 @@ jobs:
           name: pengu-windows
           path: |
             windows/out/render
+            windows/out/smoke
             windows/out/installer/*Setup.exe
           if-no-files-found: warn
