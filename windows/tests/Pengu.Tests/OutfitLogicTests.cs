@@ -14,8 +14,8 @@ public class OutfitLogicTests
     public void CatalogAndSlots()
     {
         var ids = OutfitLogic.Catalog.Select(i => i.Id).ToArray();
-        Assert.Equal(["beanie", "partyhat", "tophat", "headphones", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack"], ids);
-        Assert.Equal(["beanie", "partyhat", "tophat", "headphones"], OutfitLogic.Items(OutfitSlot.Head).Select(i => i.Id));
+        Assert.Equal(["beanie", "partyhat", "tophat", "headphones", "hairbow", "sunglasses", "roundglasses", "scarf", "bowtie", "backpack"], ids);
+        Assert.Equal(["beanie", "partyhat", "tophat", "headphones", "hairbow"], OutfitLogic.Items(OutfitSlot.Head).Select(i => i.Id));
         Assert.Equal(2, OutfitLogic.Items(OutfitSlot.Face).Count);
         Assert.Equal(2, OutfitLogic.Items(OutfitSlot.Neck).Count);
         Assert.Single(OutfitLogic.Items(OutfitSlot.Back));
@@ -83,7 +83,7 @@ public class OutfitLogicTests
             Assert.True(r.HasItems);
             foreach (var (slot, id) in r.Worn) { Assert.Equal(slot, OutfitLogic.Item(id)!.Slot); seen.Add(id); }
         }
-        Assert.Equal(9, seen.Count);
+        Assert.Equal(10, seen.Count);
         double[] z = [0.99, 0.99, 0.99, 0.99, 0.5, 0.5]; int zi = 0;
         Assert.Single(OutfitState.Random(() => z[zi++ % z.Length]).Worn);
         Assert.Equal(4, OutfitState.Random(() => 0.0, fill: 1).Worn.Count);

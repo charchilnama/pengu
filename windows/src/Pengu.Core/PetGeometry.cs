@@ -121,6 +121,13 @@ public static class PetGeometry
                 (0.29f, 1.06f, 2.46f, 2.82f),
                 (-0.70f, 0.68f, 2.77f, 3.12f),
             ],
+            // the hair bow sits low on the top-right of the head (screen right), so two small boxes are enough
+            ["hairbow"] =
+            [
+                (0.30f, 1.55f, 1.95f, 2.30f),
+                (0.05f, 1.50f, 2.25f, 2.70f),
+                (-0.50f, 1.30f, 2.65f, 3.20f),
+            ],
         };
 
     /// <summary>The hit rects (bottom-left design points) for a head item id; empty for null or an unknown id.</summary>

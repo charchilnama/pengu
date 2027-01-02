@@ -2,12 +2,13 @@
 //   dotnet run -c Release -- [--state rest|idle|walk|happy] [--t 0.0] [--view pet|front|threeQuarter|side|back]
 //                            [--size 600x720] [--shells auto|1|0.5] [--warp] [--out ..\..\out] [--all]
 // --all renders the standard set (rest, idle, walk, happy x pet, front, threeQuarter, side, back).
-// --reactions / --outfits: phase 5 checks, see Phase5Renders.cs.
+// --reactions / --outfits: phase 5 checks, see Phase5Renders.cs. --couple: couple mode checks, see CoupleRenders.cs.
 using System.Diagnostics;
 using Pengu.Core;
 using Pengu.Render;
 
 if (Phase5Renders.TryRun(args, out int phase5Code)) return phase5Code;   // PHASE 5: --reactions / --outfits (Phase5Renders.cs)
+if (CoupleRenders.TryRun(args, out int coupleCode)) return coupleCode;   // --couple (CoupleRenders.cs)
 if (Phase8Renders.TryRun(args, out int phase8Code)) return phase8Code;   // PHASE 8: --effects (Phase8Renders.cs)
 
 string state = "rest", view = "pet", outDir = "", shellsArg = "auto";

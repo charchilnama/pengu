@@ -17,13 +17,14 @@ public static class OutfitLogic
 {
     static readonly HashSet<OutfitLayer> F = [OutfitLayer.Front], BF = [OutfitLayer.Behind, OutfitLayer.Front];
 
-    /// <summary>The v1 catalog (9 items). Headphones share the head slot with the hats.</summary>
+    /// <summary>The catalog (10 items). Headphones and the hair bow share the head slot with the hats.</summary>
     public static readonly IReadOnlyList<OutfitItem> Catalog =
     [
         new("beanie", "Beanie", OutfitSlot.Head, F),
         new("partyhat", "Party hat", OutfitSlot.Head, F),
         new("tophat", "Top hat", OutfitSlot.Head, F),
         new("headphones", "Headphones", OutfitSlot.Head, F),
+        new("hairbow", "Hair bow", OutfitSlot.Head, F),
         new("sunglasses", "Sunglasses", OutfitSlot.Face, F),
         new("roundglasses", "Round glasses", OutfitSlot.Face, F),
         new("scarf", "Scarf", OutfitSlot.Neck, BF),
@@ -95,6 +96,16 @@ public sealed class OutfitState : IEquatable<OutfitState>
     {
         var s = new OutfitState { HideInScenes = HideInScenes };
         foreach (var (k, v) in worn) s.worn[k] = v;
+        return s;
+    }
+
+    /// <summary>What a penguin of this couple role wears over the saved outfit (Mac PetStack.refreshOutfit): him a bow tie
+    /// (replaces the neck item), her a hair bow (replaces the head item), so the two always look different.</summary>
+    public OutfitState ForRole(CoupleRole? role)
+    {
+        var s = Clone();
+        if (role == CoupleRole.Him) s.Equip("bowtie");
+        else if (role == CoupleRole.Her) s.Equip("hairbow");
         return s;
     }
 

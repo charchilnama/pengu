@@ -20,5 +20,6 @@
     <!-- Shared with Pengu.Tests (compiled into both). -->
     <Compile Include="..\Pengu.Tests\Golden\*.cs" LinkBase="Golden" />
     <Compile Include="..\Pengu.Tests\CoreTests.cs;..\Pengu.Tests\BeatTests.cs;..\Pengu.Tests\BrainTests.cs;..\Pengu.Tests\BrainMusicTests.cs;..\Pengu.Tests\DragThrowTests.cs;..\Pengu.Tests\FallScenesTests.cs;..\Pengu.Tests\GrooveTests.cs;..\Pengu.Tests\RecapTests.cs;..\Pengu.Tests\ReleaseFeedTests.cs;..\Pengu.Tests\ShortcutTests.cs;..\Pengu.Tests\UpdateLogicTests.cs;..\Pengu.Tests\CgContextTests.cs" />
+    <Compile Include="..\Pengu.Tests\CoupleRenderTests.cs" />
   </ItemGroup>
 </Project>

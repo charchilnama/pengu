@@ -45,6 +45,8 @@ public sealed class PenguinBrain : IPetBrain
     public bool WantsToStayStill { get; private set; }
     /// <summary>While non-null the controller clamps the downward fall speed (pt/s): set by a running fall scene, cleared on landing.</summary>
     public double? FallSpeedLimit { get; private set; }
+    /// <summary>The playing clip's per-beat window order request (ReactionPose.InFront), read by the couple director.</summary>
+    public bool? FrontRequest { get; private set; }
 
     /// <summary>The vector effects overlay this brain drives (fall scenes). Null (the default) = no overlay.</summary>
     public IBrainEffects? Effects
@@ -373,6 +375,7 @@ public sealed class PenguinBrain : IPetBrain
         bool agentBusy = finishedT >= 0 || errorT >= 0;
         ReactionPose rx = reactions.Update(dt);
         if (sceneRx != null) rx = sceneRx;
+        FrontRequest = rx.InFront;
         WantsToStayStill = sceneOn || reacting || yawnT >= 0 || (alertT >= 0 && alertT < AlertStill) || reactions.StaysStill;
         bool sitting = m.Sitting && !sleeping && !carried && !walking && !hopping;
 
@@ -877,7 +880,15 @@ public sealed class PenguinBrain : IPetBrain
         double animHappy = animator.Pose.HappyEyes;
         double happyFinal = BrainMath.Clamp(Math.Max(Math.Max(happy, animHappy), rx.HappyEyes), 0, 1);
         scene.HappyEyes = (float)happyFinal;
-        double open = BrainMath.SwiftMin(eyeScale * rx.EyeOpen * sitPose.EyeOpen, 1.15) * (sleeping ? 1 : blinkOpen) * (1 - happyFinal);
+        // face (couple scenes); the squeezed / flat closed eyes replace the open ones
+        double faceClosed = BrainMath.Clamp(BrainMath.SwiftMax(rx.Squeeze, rx.LineEyes), 0, 1);
+        double open = BrainMath.SwiftMin(eyeScale * rx.EyeOpen * sitPose.EyeOpen, 1.15) * (sleeping ? 1 : blinkOpen) * (1 - happyFinal) * (faceClosed > 0.02 ? 0 : 1);
+        scene.Face = new FaceState
+        {
+            BrowL = (float)rx.BrowL, BrowR = (float)rx.BrowR, BrowLift = (float)rx.BrowLift,
+            Squeeze = (float)rx.Squeeze, LineEyes = (float)rx.LineEyes, Tongue = (float)rx.Tongue,
+            Tear = (float)rx.Tear, Blush = (float)rx.Blush, LidDroop = (float)rx.LidDroop,
+        };
         scene.EyeOpen = (float)BrainMath.SwiftMax(0, open);
         scene.Gaze = new Vector2((float)BrainMath.Clamp(gx + rx.GazeX, -1, 1), (float)BrainMath.Clamp(gy + rx.GazeY, -1, 1));
         scene.Shadow = true;

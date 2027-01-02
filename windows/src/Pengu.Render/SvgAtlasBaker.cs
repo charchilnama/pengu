@@ -11,7 +11,8 @@ namespace Pengu.Render;
 /// <summary>
 /// Windows stand-in for SpriteAtlas.makeTexture (Mac: NSImage rasterises Resources/sprites/&lt;kind&gt;.svg into each cell's
 /// content rect). Here Windows' built-in Direct2D SVG renderer (ID2D1DeviceContext5, Windows 10 1703+) draws every SVG
-/// into the same content rect of a 1024 x 768 premultiplied atlas; colours are drawn as-is (display values), like the Mac.
+/// into the same content rect of the 8 x 14 premultiplied atlas; colours are drawn as-is (display values), like the Mac.
+/// The app itself loads the Mac-baked atlas (<see cref="SpriteAtlasFile"/>); this bake is kept as a Direct2D check.
 /// Kinds whose SVG is missing or rejected by Direct2D stay empty and are listed in <see cref="Result.Missing"/>.
 /// </summary>
 public static class SvgAtlasBaker

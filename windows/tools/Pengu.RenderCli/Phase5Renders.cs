@@ -2,7 +2,7 @@
 // 3D outfit from several views. Writes single PNGs plus one contact sheet per set (on a light grey background).
 //   --reactions [--fractions 0.25,0.5,0.75]   every clip at those fractions of its duration, pet view
 //   --outfits                                  every item alone + one combined outfit, pet / threeQuarter / side / back
-//   --thumbs                                   the 9 wardrobe tile pictures (3D, OutfitThumbnail)
+//   --thumbs                                   the wardrobe tile pictures (3D, OutfitThumbnail)
 //   --atlas                                    the sprite atlas as the renderer gets it (raw + on a checker)
 // Common: --size 400x480 --warp --out <dir>
 using System.Globalization;
@@ -43,8 +43,7 @@ static class Phase5Renders
             Console.WriteLine($"sprite atlas: {renderer.Sprites.AtlasSource}");
             if (atlas)
             {
-                var (px, from) = SpriteAtlasFile.Load(device, Path.Combine(root, "Resources", "sprites"));
-                px ??= SpritePass.PlaceholderAtlas(renderer.Sprites.Layout);
+                var px = SpriteAtlasFile.Load();
                 int aw = SpriteAtlasLayout.WidthPx, ah = SpriteAtlasLayout.HeightPx;
                 var grey = new byte[px.Length];
                 for (int i = 0; i < px.Length; i += 4)
@@ -55,7 +54,7 @@ static class Phase5Renders
                 }
                 File.WriteAllBytes(Path.Combine(outDir, "atlas_raw.png"), Png.Encode(aw, ah, px));
                 File.WriteAllBytes(Path.Combine(outDir, "atlas_on_grey.png"), Png.Encode(aw, ah, grey));
-                Console.WriteLine($"atlas ({from}) written to {outDir}");
+                Console.WriteLine($"atlas ({SpriteAtlasFile.FileName}) written to {outDir}");
             }
             if (thumbs)
             {
