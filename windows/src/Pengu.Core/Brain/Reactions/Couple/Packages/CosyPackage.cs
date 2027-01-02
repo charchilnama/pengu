@@ -5,7 +5,7 @@ namespace Pengu.Core.Reactions;
 public static class CosyPackage
 {
     /// <summary>couple-meet, couple-nuzzle, couple-hold, couple-wave, each with its twin.</summary>
-    public static IReadOnlyList<ReactionClip> BasicClips => [];
+    public static IReadOnlyList<ReactionClip> BasicClips => CosyBasicClips.Build();
 
     /// <summary>CoupleClipsCosy.all (including CosyB and CosyC), with twins.</summary>
     public static IReadOnlyList<ReactionClip> CosyClips => [];

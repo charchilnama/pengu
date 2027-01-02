@@ -8,10 +8,10 @@ public static class MishapsPackage
     public static IReadOnlyList<ReactionClip> MishapClips => [];
 
     /// <summary>couple-turn-push, -l, couple-turn-watch, -l (constants in <see cref="CoupleTiming"/>).</summary>
-    public static IReadOnlyList<ReactionClip> ScreenTurnClips => [];
+    public static IReadOnlyList<ReactionClip> ScreenTurnClips => ScreenTurnClipsPort.Build();
 
     /// <summary>ThrowClips.all in Swift order: the toss / got matrix, throwhim-*, leap-0...3 (leaps have no twins).</summary>
-    public static IReadOnlyList<ReactionClip> ThrowClips => [];
+    public static IReadOnlyList<ReactionClip> ThrowClips => ThrowClipsPort.Build();
 
     public static IReadOnlyList<CoupleEpisode> Episodes => [];
 }
